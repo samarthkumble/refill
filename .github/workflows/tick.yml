@@ -1,0 +1,16 @@
+name: Tick
+# Runs due jobs (next waves, closing slots) when no clinic console is open, and keeps the database awake.
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+jobs:
+  tick:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          for i in 1 2 3; do
+            if curl -fsS --max-time 60 https://refill-zyrelyx.vercel.app/api/tick; then exit 0; fi
+            sleep 15
+          done
+          exit 1
