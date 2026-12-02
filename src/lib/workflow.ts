@@ -364,6 +364,9 @@ async function negotiate(db: Db, offerId: string, hhmm: string) {
     const why: string[] = [];
     if (toMin(hhmm) < toMin(OPEN_HOUR) || toMin(local(end, c.tz).hhmm) > toMin(CLOSE_HOUR) || local(end, c.tz).date !== date) why.push("outside clinic hours");
     if (start.getTime() < Date.now() + p.travel_min * 60_000) why.push("too soon to reach the clinic");
+    // It must still refill the freed slot: at least half the treatment inside it, not just any free chair time.
+    const overlapMin = (Math.min(end.getTime(), o.end.getTime()) - Math.max(start.getTime(), o.start.getTime())) / 60_000;
+    if (overlapMin < pr.minutes / 2) why.push(`too far from the freed slot (${fmtTime(o.start, c.tz)}-${fmtTime(o.end, c.tz)})`);
     const busy = await t.q<{ id: string }>(
       `select id from appointments where status = 'booked' and dentist_id = $1 and during && tstzrange($2::timestamptz, $3::timestamptz)`,
       [o.dentist_id, start.toISOString(), end.toISOString()]);

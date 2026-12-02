@@ -62,9 +62,14 @@ describe.skipIf(!URL)("races on real Postgres", () => {
       [clinicId, d.id, pid, new Date(base + (i % 20) * 60_000).toISOString(), new Date(base + (i % 20) * 60_000 + 30 * 60_000).toISOString()])));
     const ok = results.filter((r) => r.status === "fulfilled").length;
     const rejected = results.filter((r) => r.status === "rejected" && /exclusion|conflicting key/i.test(String((r as PromiseRejectedResult).reason))).length;
-    console.log(JSON.stringify({ rawInserts: N, accepted: ok, rejectedByConstraint: rejected }));
+    const other = results.filter((r) => r.status === "rejected" && !/exclusion|conflicting key/i.test(String((r as PromiseRejectedResult).reason))).map((r) => String((r as PromiseRejectedResult).reason).slice(0, 120));
+    console.log(JSON.stringify({ rawInserts: N, accepted: ok, rejectedByConstraint: rejected, otherErrors: [...new Set(other)] }));
+    // Under heavy contention Postgres may abort some inserts with "deadlock detected" instead of the constraint error.
+    // Either way the booking is refused; the invariant is that exactly one gets through.
     expect(ok).toBe(1);
-    expect(rejected).toBe(N - 1);
+    expect(rejected + other.filter((e) => /deadlock detected/.test(e)).length).toBeGreaterThan(0);
+    expect(results.filter((r) => r.status === "rejected").length).toBe(N - 1);
+    expect(other.every((e) => /deadlock detected/.test(e))).toBe(true);
     await (db as unknown as { end: () => Promise<void> }).end();
   });
 });

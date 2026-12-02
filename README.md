@@ -65,7 +65,7 @@ flowchart LR
 | Test | Result |
 |---|---|
 | 200 patients say yes to the same slot at the same moment | **1 booked**, 199 told it's taken, 0 errors, 0.94 s |
-| 200 overlapping raw inserts for one dentist, bypassing the lock | **1 accepted**, 199 refused by the exclusion constraint |
+| 200 overlapping raw inserts for one dentist, bypassing the lock | **1 accepted**, 199 refused by the exclusion constraint (under heavy contention Postgres aborts a few as deadlocks instead, which is also a refusal; this is why claims take the row lock first) |
 
 ### Message understanding (`npm run eval:triage`, [full results](eval/triage-results.md))
 

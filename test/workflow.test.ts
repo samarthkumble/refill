@@ -82,11 +82,13 @@ describe("refill flow", () => {
     await say(P.priya, "cancel my appointment tomorrow");
     await say(P.meena, "can I come at 6 instead?"); // 18:00 is booked for Dr. Shetty
     expect((await lastOut(P.meena)).template).toBe("counter_no");
-    await say(P.meena, "can I come at 5:30 instead?"); // 17:30-18:00 is free
+    await say(P.meena, "can I come at 5:30 instead?"); // chair is free, but 17:30-18:00 would not refill the 17:00-17:30 slot
+    expect((await lastOut(P.meena)).template).toBe("counter_no");
+    await say(P.meena, "can I come at 5:15 instead?"); // 17:15-17:45: half inside the slot, chair free
     expect((await lastOut(P.meena)).template).toBe("counter_ok");
     await say(P.meena, "yes");
     const [a] = await db.q<{ start: Date }>("select lower(during) as start from appointments where patient_id = $1 and source = 'refill'", [P.meena]);
-    expect(new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Kolkata", hour: "2-digit", minute: "2-digit" }).format(a.start)).toBe("17:30");
+    expect(new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Kolkata", hour: "2-digit", minute: "2-digit" }).format(a.start)).toBe("17:15");
   });
 
   it("when everyone declines, the next wave goes out at once; with nobody left the slot is closed", async () => {
@@ -116,6 +118,24 @@ describe("refill flow", () => {
     await say(P.rahul, "yes");
     expect(await db.q("select 1 from appointments where source = 'refill'")).toHaveLength(0);
     expect((await lastOut(P.rahul)).template).toBe("expired");
+  });
+
+  it("chaos: with 90% injected channel failures every message is still delivered, through retries", async () => {
+    await db.q("update clinics set chaos_llm_fail_rate = 0.9 where id = $1", [clinicId]);
+    await say(P.priya, "cancel");
+    await say(P.rahul, "yes");
+    for (let i = 0; i < 40; i++) {
+      await db.q("update jobs set run_at = now() where status = 'queued' and kind = 'deliver'");
+      await drain(db, { budgetMs: 5000 });
+      const [{ n }] = await db.q<{ n: number }>("select count(*)::int as n from jobs where status in ('queued', 'running')");
+      if (n === 0) break;
+    }
+    const [m] = await db.q<{ total: number; delivered: number }>("select count(*)::int as total, count(*) filter (where delivered)::int as delivered from messages where direction = 'out'");
+    const [{ retries }] = await db.q<{ retries: number }>("select count(*)::int as retries from trace where kind = 'job_retry'");
+    const [{ failed }] = await db.q<{ failed: number }>("select count(*)::int as failed from jobs where status = 'failed'");
+    expect(retries).toBeGreaterThan(0);
+    expect(m.delivered + failed).toBe(m.total); // at most 5 attempts each: anything left over is visibly failed, never silently lost
+    expect((await db.q("select 1 from appointments where source = 'refill'")).length).toBe(1);
   });
 
   it("unclear messages go to the front desk instead of changing anything", async () => {

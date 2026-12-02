@@ -250,7 +250,7 @@ function Trace({ s }: { s: S }) {
 
 function suggestions(p: Phone, tz: string): string[] {
   if (p.offer) {
-    const later = new Date(new Date(p.offer.start).getTime() + 30 * 60_000);
+    const later = new Date(new Date(p.offer.start).getTime() + 15 * 60_000);
     const yes = p.lang === "hi" ? "haan done, aa jaunga" : p.lang === "kn" ? "houdu, barteeni" : "yes please!";
     return [yes, `can I come at ${t12(later, tz)} instead?`, "no thanks, I'll keep my date", "ಹೌದು, ಬರುತ್ತೇನೆ"];
   }
@@ -360,7 +360,7 @@ function Waitlist({ s, id, onChange }: { s: S; id: string; onChange: () => void 
       <h2>Waitlist <span className="muted">who would like an earlier slot</span></h2>
       <div className="wl-wrap">
         <table className="wl">
-          <thead><tr><th>Patient</th><th>Treatment</th><th>Can come</th><th>Waiting</th><th>Note</th></tr></thead>
+          <thead><tr><th>Patient</th><th>Treatment</th><th>Can come</th><th>Waiting</th><th className="note">Note</th></tr></thead>
           <tbody>
             {s.waitlist.map((w) => (
               <tr key={w.id} className={w.status}>
@@ -368,7 +368,7 @@ function Waitlist({ s, id, onChange }: { s: S; id: string; onChange: () => void 
                 <td>{w.proc}{w.dentist ? ` (${w.dentist})` : ""}</td>
                 <td>{w.when}</td>
                 <td className="num">{w.status === "booked" ? "booked" : `${w.waitingDays} d`}</td>
-                <td className="muted">{w.notes}</td>
+                <td className="muted note">{w.notes}</td>
               </tr>
             ))}
           </tbody>

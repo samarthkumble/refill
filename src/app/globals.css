@@ -209,11 +209,19 @@ table.wl tr.booked td { color: var(--faint); }
 .err { color: var(--freed); font-size: 13px; }
 
 @media (max-width: 1100px) {
-  .grid { grid-template-columns: 1fr; }
+  .grid { display: flex; flex-direction: column; }
+  .stack { display: contents; }
+  [aria-label="Patient phones"] { order: 1; }
+  [aria-label="Tomorrow's chairs"] { order: 2; }
+  [aria-label="Slot refills"] { order: 3; }
+  [aria-label="Agent trace"] { order: 4; }
+  [aria-label="Waitlist"] { order: 5; }
   .phones { position: static; }
   .phone { height: 480px; }
 }
 @media (max-width: 760px) {
+  table.wl .note { display: none; }
+  .blk { font-size: 11px; }
   .landing-head { grid-template-columns: 1fr; gap: 28px; }
   .steps, .facts { grid-template-columns: 1fr 1fr; }
   .trace li { grid-template-columns: 46px 1fr; }
