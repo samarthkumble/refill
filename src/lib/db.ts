@@ -13,7 +13,12 @@ const SCHEMA = () => readFileSync(join(process.cwd(), "db", "schema.sql"), "utf8
 /** Postgres via the `postgres` driver. Supabase's transaction pooler needs prepared statements off. */
 export async function postgresDb(url: string, max = 5): Promise<Db> {
   const { default: postgres } = await import("postgres");
-  const sql = postgres(url, { max, prepare: false, idle_timeout: 20, onnotice: () => {} });
+  const sql = postgres(url, {
+    max, prepare: false, idle_timeout: 20, onnotice: () => {},
+    // We pass JSON already stringified (as PGlite expects). The driver's default jsonb serializer would encode it
+    // a second time and store a JSON *string*; pass strings through untouched instead.
+    types: { jsonb: { to: 3802, from: [114, 3802], serialize: (x: unknown) => (typeof x === "string" ? x : JSON.stringify(x)), parse: (x: string) => JSON.parse(x) } },
+  });
   type Conn = { unsafe: (t: string, p: never[]) => Promise<unknown>; begin?: (fn: (t: Conn) => Promise<unknown>) => Promise<unknown> };
   const wrap = (s: Conn, inTx: boolean): Db => ({
     q: async (text, params = []) => (await s.unsafe(text, params as never[])) as never,

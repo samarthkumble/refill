@@ -67,6 +67,14 @@ flowchart LR
 | 200 patients say yes to the same slot at the same moment | **1 booked**, 199 told it's taken, 0 errors, 0.94 s |
 | 200 overlapping raw inserts for one dentist, bypassing the lock | **1 accepted**, 199 refused by the exclusion constraint (under heavy contention Postgres aborts a few as deadlocks instead, which is also a refusal; this is why claims take the row lock first) |
 
+### Load (`npm run eval:load`, real Postgres 16, keyword triage so the model API isn't measured)
+
+100 clinics run the demo's whole story at the same moment (a cancellation, then two patients racing to say yes, then the cascade), drained by 8 workers sharing one queue:
+
+| Jobs | Failed | Throughput | Reply time p50 / p95 | Slots refilled | Double bookings |
+|---|---|---|---|---|---|
+| 1,153 | 0 | 390 jobs/s | 0.47 s / 0.83 s | 100 of 100 | 0 |
+
 ### Message understanding (`npm run eval:triage`, [full results](eval/triage-results.md))
 
 150 hand-labelled patient messages in English, Kannada, Hindi and Latin-script mixes, committed before the first model run ([`eval/triage.jsonl`](eval/triage.jsonl)).

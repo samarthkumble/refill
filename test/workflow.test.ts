@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { randomUUID } from "node:crypto";
-import { pgliteDb, type Db } from "../src/lib/db";
+import { applySchema, pgliteDb, postgresDb, type Db } from "../src/lib/db";
 import { createDemoClinic } from "../src/lib/demo";
 import { drain, receive } from "../src/lib/workflow";
 
@@ -16,15 +16,28 @@ const lastOut = async (patientId: string) =>
   (await db.q<{ body: string; template: string }>("select body, template from messages where patient_id = $1 and direction = 'out' order by created_at desc, id desc limit 1", [patientId]))[0];
 const offersFor = (patientId: string) => db.q<{ status: string; opening_id: string }>("select status, opening_id from offers where patient_id = $1 order by sent_at", [patientId]);
 
+// Every flow test runs on PGlite, and also on a real Postgres when TEST_DATABASE_URL is set (CI does this):
+// the two differ in driver details (JSON encoding, concurrency) that have bitten us before.
+const PG_URL = process.env.TEST_DATABASE_URL;
+let pg: Db | null = null;
+const backends: [string, () => Promise<Db>][] = [
+  ["PGlite", () => pgliteDb()],
+  ...(PG_URL ? [["Postgres", async () => {
+    if (!pg) { pg = await postgresDb(PG_URL, 10); await applySchema(pg); }
+    await pg.q("delete from clinics; delete from jobs; delete from llm_cache; delete from breakers;");
+    return pg;
+  }] as [string, () => Promise<Db>]] : []),
+];
+
+describe.each(backends)("refill flow on %s", (_name, open) => {
 beforeEach(async () => {
   delete process.env.GOOGLE_GENERATIVE_AI_API_KEY; // rules fallback: tests never call a model
-  db = await pgliteDb();
+  db = await open();
   const d = await createDemoClinic(db);
   clinicId = d.clinicId;
   P = d.players;
 });
 
-describe("refill flow", () => {
   it("cancel -> opening -> wave 1 offers to the two best fits, with reasons for everyone ruled out", async () => {
     await say(P.priya, "nale 5 ge baralla, sorry");
     expect((await lastOut(P.priya)).template).toBe("cancelled");

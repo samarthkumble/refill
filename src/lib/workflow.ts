@@ -476,6 +476,7 @@ export async function drain(db: Db, o: { budgetMs?: number; clinicId?: string } 
       } catch (e) {
         failed++;
         const msg = e instanceof Error ? e.message : String(e);
+        console.error(`job ${j.kind} #${j.id} failed (attempt ${j.attempts})`, e);
         const final = await fail(db, j, msg);
         if (j.clinic_id) await trace(db, { clinicId: j.clinic_id, actor: "queue", kind: final ? "job_failed" : "job_retry",
           summary: `${j.kind} ${final ? "failed for good" : `failed (attempt ${j.attempts}), retrying`}: ${msg.slice(0, 80)}` });

@@ -10,7 +10,8 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "eval:triage": "tsx scripts/eval-triage.ts",
-    "eval:sim": "tsx scripts/simulate.ts"
+    "eval:sim": "tsx scripts/simulate.ts",
+    "eval:load": "tsx scripts/load.ts"
   },
   "dependencies": {
     "@ai-sdk/google": "^1.2.22",

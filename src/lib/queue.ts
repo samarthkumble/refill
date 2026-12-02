@@ -15,7 +15,7 @@ export async function enqueue(db: Db, j: { clinicId: string; kind: string; paylo
  * without taking the same job; a job whose worker died is picked up again once its lease runs out.
  */
 export async function claim(db: Db, limit: number, clinicId?: string): Promise<Job[]> {
-  return db.q<Job>(
+  const jobs = await db.q<Job & { run_at: Date }>(
     `update jobs set status = 'running', attempts = attempts + 1, locked_until = now() + interval '60 seconds'
      where id in (
        select id from jobs
@@ -24,9 +24,11 @@ export async function claim(db: Db, limit: number, clinicId?: string): Promise<J
        order by run_at, id
        limit $1
        for update skip locked)
-     returning id, clinic_id, kind, payload, attempts, max_attempts`,
+     returning id, clinic_id, kind, payload, attempts, max_attempts, run_at`,
     [limit, clinicId ?? null],
   );
+  // UPDATE ... RETURNING has no defined order: process in arrival order, so the first patient to reply is the first served.
+  return jobs.sort((a, b) => new Date(a.run_at).getTime() - new Date(b.run_at).getTime() || Number(a.id) - Number(b.id));
 }
 
 export async function finish(db: Db, id: number) {

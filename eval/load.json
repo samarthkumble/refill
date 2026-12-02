@@ -1,0 +1,18 @@
+{
+  "clinics": 100,
+  "workers": 8,
+  "jobsDone": 1153,
+  "jobsFailed": 0,
+  "seconds": 2.957,
+  "jobsPerSec": 390,
+  "cancelPhaseSec": 1.552,
+  "racePhaseSec": 1.405,
+  "openingsFilled": 100,
+  "openingsStillOffering": 51,
+  "doubleBookings": 0,
+  "replyLatencyMs": {
+    "p50": 466,
+    "p95": 834,
+    "max": 962
+  }
+}
