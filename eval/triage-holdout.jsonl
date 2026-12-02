@@ -1,0 +1,59 @@
+{"id": 1001, "text": "ok done, I'll be there", "offer": "Cleaning and polishing on Fri, 4 Dec at 5:00 pm with Dr. Shetty", "booking": null, "intent": "accept", "time": null, "lang": "en"}
+{"id": 1002, "text": "perfect, book me", "offer": "Cleaning and polishing on Fri, 4 Dec at 5:00 pm with Dr. Shetty", "booking": null, "intent": "accept", "time": null, "lang": "en"}
+{"id": 1003, "text": "haan bilkul", "offer": "Cleaning and polishing on Fri, 4 Dec at 5:00 pm with Dr. Shetty", "booking": null, "intent": "accept", "time": null, "lang": "hi"}
+{"id": 1004, "text": "ha sari, barthini", "offer": "Cleaning and polishing on Fri, 4 Dec at 5:00 pm with Dr. Shetty", "booking": null, "intent": "accept", "time": null, "lang": "kn"}
+{"id": 1005, "text": "ಸರಿ, ಆಗುತ್ತೆ", "offer": "Cleaning and polishing on Fri, 4 Dec at 5:00 pm with Dr. Shetty", "booking": null, "intent": "accept", "time": null, "lang": "kn"}
+{"id": 1006, "text": "जी हाँ, ठीक है", "offer": "Cleaning and polishing on Fri, 4 Dec at 5:00 pm with Dr. Shetty", "booking": null, "intent": "accept", "time": null, "lang": "hi"}
+{"id": 1007, "text": "yes!! earlier is better", "offer": "Cleaning and polishing on Fri, 4 Dec at 5:00 pm with Dr. Shetty", "booking": "Cleaning and polishing on Sat, 12 Dec at 11:00 am with Dr. Shetty", "intent": "accept", "time": null, "lang": "en"}
+{"id": 1008, "text": "ok I'll take the 5 o'clock", "offer": "Cleaning and polishing on Fri, 4 Dec at 5:00 pm with Dr. Shetty", "booking": null, "intent": "accept", "time": null, "lang": "en"}
+{"id": 1009, "text": "done 👍", "offer": "Cleaning and polishing on Fri, 4 Dec at 5:00 pm with Dr. Shetty", "booking": null, "intent": "accept", "time": null, "lang": "en"}
+{"id": 1010, "text": "no, too short notice for me", "offer": "Cleaning and polishing on Fri, 4 Dec at 5:00 pm with Dr. Shetty", "booking": null, "intent": "decline", "time": null, "lang": "en"}
+{"id": 1011, "text": "nahi ho paayega kal", "offer": "Cleaning and polishing on Fri, 4 Dec at 5:00 pm with Dr. Shetty", "booking": null, "intent": "decline", "time": null, "lang": "hi"}
+{"id": 1012, "text": "aagalla, thanks", "offer": "Cleaning and polishing on Fri, 4 Dec at 5:00 pm with Dr. Shetty", "booking": null, "intent": "decline", "time": null, "lang": "kn"}
+{"id": 1013, "text": "ಇಲ್ಲ, ಬೇಡ", "offer": "Cleaning and polishing on Fri, 4 Dec at 5:00 pm with Dr. Shetty", "booking": null, "intent": "decline", "time": null, "lang": "kn"}
+{"id": 1014, "text": "I'll stay with my current date", "offer": "Cleaning and polishing on Fri, 4 Dec at 5:00 pm with Dr. Shetty", "booking": "Cleaning and polishing on Sat, 12 Dec at 11:00 am with Dr. Shetty", "intent": "decline", "time": null, "lang": "en"}
+{"id": 1015, "text": "not interested", "offer": "Cleaning and polishing on Fri, 4 Dec at 5:00 pm with Dr. Shetty", "booking": null, "intent": "decline", "time": null, "lang": "en"}
+{"id": 1016, "text": "no ji", "offer": "Cleaning and polishing on Fri, 4 Dec at 5:00 pm with Dr. Shetty", "booking": null, "intent": "decline", "time": null, "lang": "hi"}
+{"id": 1017, "text": "can I come at quarter past five?", "offer": "Cleaning and polishing on Fri, 4 Dec at 5:00 pm with Dr. Shetty", "booking": null, "intent": "counter", "time": "17:15", "lang": "en"}
+{"id": 1018, "text": "5:45 aadre bartini", "offer": "Cleaning and polishing on Fri, 4 Dec at 5:00 pm with Dr. Shetty", "booking": null, "intent": "counter", "time": "17:45", "lang": "kn"}
+{"id": 1019, "text": "6 baje ho sakta hai?", "offer": "Cleaning and polishing on Fri, 4 Dec at 5:00 pm with Dr. Shetty", "booking": null, "intent": "counter", "time": "18:00", "lang": "hi"}
+{"id": 1020, "text": "any chance of 4:45?", "offer": "Cleaning and polishing on Fri, 4 Dec at 5:00 pm with Dr. Shetty", "booking": null, "intent": "counter", "time": "16:45", "lang": "en"}
+{"id": 1021, "text": "ಆರು ಗಂಟೆಗೆ ಬರಬಹುದಾ?", "offer": "Cleaning and polishing on Fri, 4 Dec at 5:00 pm with Dr. Shetty", "booking": null, "intent": "counter", "time": "18:00", "lang": "kn"}
+{"id": 1022, "text": "साढ़े पाँच बजे चलेगा?", "offer": "Cleaning and polishing on Fri, 4 Dec at 5:00 pm with Dr. Shetty", "booking": null, "intent": "counter", "time": "17:30", "lang": "hi"}
+{"id": 1023, "text": "yes but 5:30 pls", "offer": "Cleaning and polishing on Fri, 4 Dec at 5:00 pm with Dr. Shetty", "booking": null, "intent": "counter", "time": "17:30", "lang": "en"}
+{"id": 1024, "text": "can make it by 6:15", "offer": "Cleaning and polishing on Fri, 4 Dec at 5:00 pm with Dr. Shetty", "booking": null, "intent": "counter", "time": "18:15", "lang": "en"}
+{"id": 1025, "text": "nale barakke aagolla, sorry madam", "offer": null, "booking": "Cleaning and polishing on Fri, 4 Dec at 5:00 pm with Dr. Shetty", "intent": "cancel", "time": null, "lang": "kn"}
+{"id": 1026, "text": "please cancel tomorrow's appointment", "offer": null, "booking": "Cleaning and polishing on Fri, 4 Dec at 5:00 pm with Dr. Shetty", "intent": "cancel", "time": null, "lang": "en"}
+{"id": 1027, "text": "kal nahi aa sakunga", "offer": null, "booking": "Cleaning and polishing on Fri, 4 Dec at 5:00 pm with Dr. Shetty", "intent": "cancel", "time": null, "lang": "hi"}
+{"id": 1028, "text": "cancel it, I got the treatment done elsewhere", "offer": null, "booking": "Cleaning and polishing on Fri, 4 Dec at 5:00 pm with Dr. Shetty", "intent": "cancel", "time": null, "lang": "en"}
+{"id": 1029, "text": "ನಾಳೆಯ ಅಪಾಯಿಂಟ್‌ಮೆಂಟ್ ರದ್ದು ಮಾಡಿ", "offer": null, "booking": "Cleaning and polishing on Fri, 4 Dec at 5:00 pm with Dr. Shetty", "intent": "cancel", "time": null, "lang": "kn"}
+{"id": 1030, "text": "मेरा अपॉइंटमेंट रद्द कर दीजिए", "offer": null, "booking": "Cleaning and polishing on Fri, 4 Dec at 5:00 pm with Dr. Shetty", "intent": "cancel", "time": null, "lang": "hi"}
+{"id": 1031, "text": "can't make it tomorrow, sorry", "offer": null, "booking": "Cleaning and polishing on Fri, 4 Dec at 5:00 pm with Dr. Shetty", "intent": "cancel", "time": null, "lang": "en"}
+{"id": 1032, "text": "I won't come, cancel please", "offer": null, "booking": "Cleaning and polishing on Fri, 4 Dec at 5:00 pm with Dr. Shetty", "intent": "cancel", "time": null, "lang": "en"}
+{"id": 1033, "text": "nale ge barolla", "offer": null, "booking": "Cleaning and polishing on Fri, 4 Dec at 5:00 pm with Dr. Shetty", "intent": "cancel", "time": null, "lang": "kn"}
+{"id": 1034, "text": "sick, cannot come", "offer": null, "booking": "Cleaning and polishing on Fri, 4 Dec at 5:00 pm with Dr. Shetty", "intent": "cancel", "time": null, "lang": "en"}
+{"id": 1035, "text": "can we do it next Monday instead?", "offer": null, "booking": "Cleaning and polishing on Fri, 4 Dec at 5:00 pm with Dr. Shetty", "intent": "reschedule", "time": null, "lang": "en"}
+{"id": 1036, "text": "kal nahi, parso ka time milega?", "offer": null, "booking": "Cleaning and polishing on Fri, 4 Dec at 5:00 pm with Dr. Shetty", "intent": "reschedule", "time": null, "lang": "hi"}
+{"id": 1037, "text": "nale beda, nadiddu bartini?", "offer": null, "booking": "Cleaning and polishing on Fri, 4 Dec at 5:00 pm with Dr. Shetty", "intent": "reschedule", "time": null, "lang": "kn"}
+{"id": 1038, "text": "please shift me to next week", "offer": null, "booking": "Cleaning and polishing on Fri, 4 Dec at 5:00 pm with Dr. Shetty", "intent": "reschedule", "time": null, "lang": "en"}
+{"id": 1039, "text": "ಬೇರೆ ದಿನ ಕೊಡಿ", "offer": null, "booking": "Cleaning and polishing on Fri, 4 Dec at 5:00 pm with Dr. Shetty", "intent": "reschedule", "time": null, "lang": "kn"}
+{"id": 1040, "text": "अगले हफ़्ते का टाइम दे दीजिए", "offer": null, "booking": "Cleaning and polishing on Fri, 4 Dec at 5:00 pm with Dr. Shetty", "intent": "reschedule", "time": null, "lang": "hi"}
+{"id": 1041, "text": "any slot on Saturday instead?", "offer": null, "booking": "Cleaning and polishing on Fri, 4 Dec at 5:00 pm with Dr. Shetty", "intent": "reschedule", "time": null, "lang": "en"}
+{"id": 1042, "text": "yes, coming tomorrow", "offer": null, "booking": "Cleaning and polishing on Fri, 4 Dec at 5:00 pm with Dr. Shetty", "intent": "confirm", "time": null, "lang": "en"}
+{"id": 1043, "text": "confirmed 👍", "offer": null, "booking": "Cleaning and polishing on Fri, 4 Dec at 5:00 pm with Dr. Shetty", "intent": "confirm", "time": null, "lang": "en"}
+{"id": 1044, "text": "haan kal aaungi", "offer": null, "booking": "Cleaning and polishing on Fri, 4 Dec at 5:00 pm with Dr. Shetty", "intent": "confirm", "time": null, "lang": "hi"}
+{"id": 1045, "text": "naale bartini sir", "offer": null, "booking": "Cleaning and polishing on Fri, 4 Dec at 5:00 pm with Dr. Shetty", "intent": "confirm", "time": null, "lang": "kn"}
+{"id": 1046, "text": "ಸರಿ ನಾಳೆ ಸಿಗೋಣ", "offer": null, "booking": "Cleaning and polishing on Fri, 4 Dec at 5:00 pm with Dr. Shetty", "intent": "confirm", "time": null, "lang": "kn"}
+{"id": 1047, "text": "I'll be there on time", "offer": null, "booking": "Cleaning and polishing on Fri, 4 Dec at 5:00 pm with Dr. Shetty", "intent": "confirm", "time": null, "lang": "en"}
+{"id": 1048, "text": "how long will the cleaning take?", "offer": null, "booking": "Cleaning and polishing on Fri, 4 Dec at 5:00 pm with Dr. Shetty", "intent": "question", "time": null, "lang": "en"}
+{"id": 1049, "text": "parking ide na?", "offer": null, "booking": "Cleaning and polishing on Fri, 4 Dec at 5:00 pm with Dr. Shetty", "intent": "question", "time": null, "lang": "kn"}
+{"id": 1050, "text": "kitne baje tak khula hai clinic?", "offer": null, "booking": "Cleaning and polishing on Fri, 4 Dec at 5:00 pm with Dr. Shetty", "intent": "question", "time": null, "lang": "hi"}
+{"id": 1051, "text": "do you take card payment?", "offer": null, "booking": "Cleaning and polishing on Fri, 4 Dec at 5:00 pm with Dr. Shetty", "intent": "question", "time": null, "lang": "en"}
+{"id": 1052, "text": "ಎಷ್ಟು ಹೊತ್ತು ಆಗುತ್ತದೆ?", "offer": null, "booking": "Cleaning and polishing on Fri, 4 Dec at 5:00 pm with Dr. Shetty", "intent": "question", "time": null, "lang": "kn"}
+{"id": 1053, "text": "is the 5pm with Dr. Shetty or Dr. Rao?", "offer": "Cleaning and polishing on Fri, 4 Dec at 5:00 pm with Dr. Shetty", "booking": null, "intent": "question", "time": null, "lang": "en"}
+{"id": 1054, "text": "hello", "offer": null, "booking": null, "intent": "other", "time": null, "lang": "en"}
+{"id": 1055, "text": "thanks a lot", "offer": null, "booking": "Cleaning and polishing on Fri, 4 Dec at 5:00 pm with Dr. Shetty", "intent": "other", "time": null, "lang": "en"}
+{"id": 1056, "text": "namaste", "offer": null, "booking": null, "intent": "other", "time": null, "lang": "hi"}
+{"id": 1057, "text": "who gave you my number", "offer": null, "booking": null, "intent": "other", "time": null, "lang": "en"}
+{"id": 1058, "text": "🙂", "offer": null, "booking": null, "intent": "other", "time": null, "lang": "other"}
+{"id": 1059, "text": "my gums are bleeding", "offer": null, "booking": null, "intent": "other", "time": null, "lang": "en"}
