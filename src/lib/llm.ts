@@ -84,10 +84,11 @@ export async function callModel<T>(o: {
   const google = createGoogleGenerativeAI({ apiKey });
   let lastError = "unknown";
   let attempts = 0;
+  let realFailure = false; // injected chaos failures must not trip the breaker other clinics share
   for (let i = 0; i < ATTEMPTS; i++) {
     attempts++;
     try {
-      if (o.chaosFailRate && rnd() < o.chaosFailRate) throw Object.assign(new Error("injected 429"), { statusCode: 429 });
+      if (o.chaosFailRate && rnd() < o.chaosFailRate) throw Object.assign(new Error("injected 429"), { statusCode: 429, injected: true });
       const { object } = await generateObject({
         model: google(MODEL),
         schema: o.schema,
@@ -103,10 +104,11 @@ export async function callModel<T>(o: {
     } catch (e) {
       const err = classify(e);
       lastError = err.message;
+      if (!(e as { injected?: boolean }).injected) realFailure = true;
       if (!(err instanceof Retryable) || i === ATTEMPTS - 1) break;
       await sleep(Math.max(err.retryAfterMs, backoffMs(i, rnd)));
     }
   }
-  await breakerRecord(o.db, false);
-  return { ok: false, error: lastError, ms: Date.now() - t0, attempts };
+  if (realFailure) await breakerRecord(o.db, false);
+  return { ok: false, error: lastError === "http 429" && !realFailure ? "injected 429" : lastError, ms: Date.now() - t0, attempts };
 }
