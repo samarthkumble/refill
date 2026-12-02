@@ -16,8 +16,8 @@ export async function runModel(db: Db, rows: Row[], concurrency = 4, paceMs = 0)
   await Promise.all(Array.from({ length: concurrency }, async () => {
     while (i < rows.length) {
       const r = rows[i++];
-      if (paceMs) await new Promise((res) => setTimeout(res, paceMs)); // stay under the free tier's requests per minute
       const x = await triage(db, r.text, { offer: r.offer, booking: r.booking });
+      if (paceMs && !("cached" in x.meta && x.meta.cached)) await new Promise((res) => setTimeout(res, paceMs)); // free-tier requests per minute
       out.push({ id: r.id, intent: x.intent.intent, time: x.intent.time, confidence: x.intent.confidence, source: x.source, error: "error" in x.meta ? x.meta.error : undefined });
     }
   }));
