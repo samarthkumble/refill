@@ -15,10 +15,11 @@ Model: `gemini-3.5-flash-lite`, temperature 0. Rows the model could not answer (
 |---|---|---|---|---|---|
 | Keyword baseline | 32/59 (54%) | 42/59 (71%) | 1 | 16 | 2/8 (25%) |
 | Refill, prompt v1 | 58/59 (98%) | 59/59 (100%) | 0 | 0 | 8/8 (100%) |
+| Refill, prompt v2 | 57/59 (97%) | 59/59 (100%) | 0 | 0 | 8/8 (100%) |
 
-By language (intent right), prompt v1: en 29/30 (97%), hi 13/13 (100%), kn 15/15 (100%), other 1/1 (100%)
+By language (intent right), prompt v2: en 28/30 (93%), hi 13/13 (100%), kn 15/15 (100%), other 1/1 (100%)
 
-Every mistake, prompt v1:
+Every mistake, prompt v2:
 
 None.
 
