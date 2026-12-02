@@ -29,11 +29,10 @@ None.
 |---|---|---|---|---|---|
 | Keyword baseline | 100/150 (67%) | 116/150 (77%) | 5 | 29 | 8/20 (40%) |
 | Refill, prompt v1 | 145/150 (97%) | 147/150 (98%) | 1 | 2 | 20/20 (100%) |
+| Refill, prompt v2 | 146/150 (97%) | 149/150 (99%) | 1 | 0 | 19/20 (95%) |
 
-By language (intent right), prompt v1: en 81/83 (98%), hi 32/32 (100%), kn 30/33 (91%), other 2/2 (100%)
+By language (intent right), prompt v2: en 81/83 (98%), hi 32/32 (100%), kn 31/33 (94%), other 2/2 (100%)
 
-Every mistake, prompt v1:
+Every mistake, prompt v2:
 
-- #71 "nale 5 ge baralla, sorry": expected **cancel**, got handoff (reschedule, 95%)
-- #90 "bartilla nale": expected **cancel**, got confirm (confirm, 95%)
-- #94 "sorry, naale aagalla": expected **cancel**, got handoff (reschedule, 95%)
+- #67 "paune chhe baje?": expected **counter 17:45**, got counter 18:15 (counter 18:15, 90%)

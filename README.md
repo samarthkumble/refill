@@ -77,9 +77,21 @@ flowchart LR
 
 ### Message understanding (`npm run eval:triage`, [full results](eval/triage-results.md))
 
-150 hand-labelled patient messages in English, Kannada, Hindi and Latin-script mixes, committed before the first model run ([`eval/triage.jsonl`](eval/triage.jsonl)).
+Two hand-labelled sets of patient messages in English, Kannada, Hindi and Latin-script mixes. Both were committed before the first model run. The **main** set (150) was used to find mistakes and improve the prompt; the **held-out** set (59) was never used for that, so it is the honest number. "Right action" is what Refill actually does: act on a confident accept, decline, cancel, confirm or counter-offer, otherwise hand off to the front desk. A **wrong action** changes a booking incorrectly; a needless handoff is safe but costs the receptionist a minute.
 
-TRIAGE_TABLE
+| Held-out set (59) | Intent right | Right action | Wrong actions | Needless handoffs | Counter-offer time exact |
+|---|---|---|---|---|---|
+| Keyword baseline | 54% | 71% | 1 | 16 | 2/8 |
+| Refill, prompt v1 | 98% | **100%** | **0** | 0 | 8/8 |
+| Refill, prompt v2 (live) | 97% | **100%** | **0** | 0 | 8/8 |
+
+| Main set (150) | Intent right | Right action | Wrong actions | Needless handoffs | Counter-offer time exact |
+|---|---|---|---|---|---|
+| Keyword baseline | 67% | 77% | 5 | 29 | 8/20 |
+| Refill, prompt v1 | 97% | 98% | 1 | 2 | 20/20 |
+| Refill, prompt v2 (live) | 97% | 99% | 1 | 0 | 19/20 |
+
+`gemini-3.5-flash-lite`, temperature 0, every prediction recorded in [`eval/triage-preds.json`](eval/triage-preds.json) so `npm run eval:triage` re-scores without a key. All three v1 mistakes on the main set were Latin-script Kannada refusals (*"nale 5 ge baralla"*, *"bartilla nale"*, *"naale aagalla"*), read as rescheduling or even confirming; v2 adds a five-line Kannada glossary and fixes them, but reads the Hindi *"paune chhe"* (quarter to six) as 6:15. That slip is visible to the patient, who is asked to confirm the time. The held-out set was written after I had seen one live mistake but before any evaluation run. Every mistake is listed in [the results](eval/triage-results.md).
 
 ### A month in a simulated clinic (`npm run eval:sim`, [full results](eval/simulation.md))
 
