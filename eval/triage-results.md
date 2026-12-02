@@ -7,14 +7,32 @@ Two hand-labelled sets of patient WhatsApp messages in English, Kannada, Hindi a
 "Right action" is what Refill would actually do: act on a confident accept, decline, cancel, confirm or counter, and otherwise hand off to the front desk.
 A **wrong action** changes a booking or offer incorrectly. A **needless handoff** is safe but costs the receptionist a minute.
 
+Model: `gemini-3.5-flash-lite`, temperature 0. Rows the model could not answer (rate limits) are scored with the rules fallback and counted below.
+
 ## Held-out set (59 messages)
 
 | | Intent right | Right action | Wrong actions | Needless handoffs | Counter time exact |
 |---|---|---|---|---|---|
 | Keyword baseline | 32/59 (54%) | 42/59 (71%) | 1 | 16 | 2/8 (25%) |
+| Refill, prompt v1 | 58/59 (98%) | 59/59 (100%) | 0 | 0 | 8/8 (100%) |
+
+By language (intent right), prompt v1: en 29/30 (97%), hi 13/13 (100%), kn 15/15 (100%), other 1/1 (100%)
+
+Every mistake, prompt v1:
+
+None.
 
 ## Main set (150 messages)
 
 | | Intent right | Right action | Wrong actions | Needless handoffs | Counter time exact |
 |---|---|---|---|---|---|
 | Keyword baseline | 100/150 (67%) | 116/150 (77%) | 5 | 29 | 8/20 (40%) |
+| Refill, prompt v1 | 145/150 (97%) | 147/150 (98%) | 1 | 2 | 20/20 (100%) |
+
+By language (intent right), prompt v1: en 81/83 (98%), hi 32/32 (100%), kn 30/33 (91%), other 2/2 (100%)
+
+Every mistake, prompt v1:
+
+- #71 "nale 5 ge baralla, sorry": expected **cancel**, got handoff (reschedule, 95%)
+- #90 "bartilla nale": expected **cancel**, got confirm (confirm, 95%)
+- #94 "sorry, naale aagalla": expected **cancel**, got handoff (reschedule, 95%)

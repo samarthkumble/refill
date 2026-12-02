@@ -88,9 +88,21 @@ const Schema = z.object({
   gloss: z.string().describe("What the message means, in at most 12 English words"),
 });
 
-export const TRIAGE_PROMPT_VERSION = "triage-v1";
+/**
+ * v1 was scored on both sets first. Its three mistakes on the main set were all Latin-script Kannada refusals
+ * ("baralla", "bartilla", "aagalla") read as rescheduling or confirming, so v2 adds a short glossary of those words.
+ * Both versions stay here so the recorded results in eval/ remain reproducible.
+ */
+export const TRIAGE_PROMPTS = {
+  "triage-v1": "",
+  "triage-v2": `
+Common Kannada written in Latin script: "baralla", "barolla", "bartilla", "barodilla", "aagalla", "aagolla" mean "(I) won't come / not possible";
+"bartini", "barteeni", "barthini" mean "I will come"; "houdu" means yes; "beda" means "don't want"; "nale" or "naale" means tomorrow; "ge" means "at".
+Saying they won't come (tomorrow) without asking for another day is cancel, not reschedule.`,
+} as const;
+export const TRIAGE_PROMPT_VERSION: keyof typeof TRIAGE_PROMPTS = "triage-v2";
 
-const SYSTEM = `You read WhatsApp messages that patients send to a small dental clinic in Karnataka, India.
+const SYSTEM_BASE = `You read WhatsApp messages that patients send to a small dental clinic in Karnataka, India.
 Messages may be English, Kannada, Hindi, or a mix written in Latin script (Kanglish, Hinglish), with typos.
 Classify the message using what is pending for this patient:
 - accept: says yes to the open slot offer (only if an offer is pending)
@@ -102,6 +114,7 @@ Classify the message using what is pending for this patient:
 - question: asks something (price, address, parking, procedure)
 - other: anything else, greetings, or unclear
 Never guess an intent the message does not support; use "other" with low confidence instead.`;
+const SYSTEM = SYSTEM_BASE + TRIAGE_PROMPTS[TRIAGE_PROMPT_VERSION];
 
 export async function triage(db: Db, text: string, ctx: TriageContext, chaosFailRate = 0) {
   const prompt = `Pending offer: ${ctx.offer ?? "none"}\nNext booking: ${ctx.booking ?? "none"}\nMessage: """${text.slice(0, 600)}"""`;
