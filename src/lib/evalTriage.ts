@@ -4,18 +4,19 @@ import type { Db } from "./db";
 import { triage, triageRules, type IntentName } from "./triage";
 
 export type Row = { id: number; text: string; offer: string | null; booking: string | null; intent: IntentName; time: string | null; lang: string };
-export const loadRows = (): Row[] =>
-  readFileSync(join(process.cwd(), "eval", "triage.jsonl"), "utf8").trim().split("\n").map((l) => JSON.parse(l));
+export const loadRows = (set: "main" | "holdout" = "main"): Row[] =>
+  readFileSync(join(process.cwd(), "eval", set === "holdout" ? "triage-holdout.jsonl" : "triage.jsonl"), "utf8").trim().split("\n").map((l) => JSON.parse(l));
 
 export type Pred = { id: number; intent: IntentName; time: string | null; confidence: number; source: "model" | "rules" | "baseline"; error?: string };
 
 /** Runs the model (through the cache) over every row, a few at a time to stay inside rate limits. */
-export async function runModel(db: Db, rows: Row[], concurrency = 4): Promise<Pred[]> {
+export async function runModel(db: Db, rows: Row[], concurrency = 4, paceMs = 0): Promise<Pred[]> {
   const out: Pred[] = [];
   let i = 0;
   await Promise.all(Array.from({ length: concurrency }, async () => {
     while (i < rows.length) {
       const r = rows[i++];
+      if (paceMs) await new Promise((res) => setTimeout(res, paceMs)); // stay under the free tier's requests per minute
       const x = await triage(db, r.text, { offer: r.offer, booking: r.booking });
       out.push({ id: r.id, intent: x.intent.intent, time: x.intent.time, confidence: x.intent.confidence, source: x.source, error: "error" in x.meta ? x.meta.error : undefined });
     }
