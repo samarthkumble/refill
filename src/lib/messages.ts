@@ -14,12 +14,12 @@ export type TemplateName =
 type T = Record<TemplateName, string>;
 
 const en: T = {
-  offer: "Hi {name}, an earlier slot for your {proc} is free at {clinic}: {day}, {time} with {dentist}. Reply YES to take it or NO to keep your current booking. We'll hold it for {ttl} minutes.",
-  offer_new: "Hi {name}, a slot for your {proc} is free at {clinic}: {day}, {time} with {dentist}. Reply YES to book it or NO to skip. We'll hold it for {ttl} minutes.",
+  offer: "Hi {name}, an earlier slot for your {proc} is free at {clinic}: {day}, {time} with {dentist}. Reply YES to take it or NO to keep your current booking. The first YES gets it.",
+  offer_new: "Hi {name}, a slot for your {proc} is free at {clinic}: {day}, {time} with {dentist}. Reply YES to book it or NO to skip. The first YES gets it.",
   taken: "Sorry {name}, the {time} slot was just taken. You're still on the waitlist and we'll message you if another opens.",
   booked: "Booked: {proc} on {day} at {time} with {dentist}.",
   booked_moved: "Booked: {proc} on {day} at {time} with {dentist}. Your {oldDay} {oldTime} booking is released.",
-  expired: "The hold on the {time} slot has ended. You're still on the waitlist.",
+  expired: "The {time} slot is no longer available. You're still on the waitlist.",
   declined_keep: "No problem, you keep your current booking.",
   declined_wait: "No problem, you stay on the waitlist.",
   cancelled: "Got it, your {day} {time} appointment is cancelled. Message us anytime to book again.",
@@ -31,12 +31,12 @@ const en: T = {
 };
 
 const kn: T = {
-  offer: "ನಮಸ್ಕಾರ {name}, {clinic}ನಲ್ಲಿ ನಿಮ್ಮ {proc}ಗೆ ಬೇಗನೆಯ ಸಮಯ ಖಾಲಿ ಇದೆ: {day}, {time}, {dentist} ಅವರ ಜೊತೆ. ಬೇಕಾದರೆ YES, ಈಗಿನ ಬುಕಿಂಗ್ ಇರಲಿ ಎಂದರೆ NO ಎಂದು ಉತ್ತರಿಸಿ. ಈ ಸಮಯವನ್ನು {ttl} ನಿಮಿಷ ನಿಮಗಾಗಿ ಇಡುತ್ತೇವೆ.",
-  offer_new: "ನಮಸ್ಕಾರ {name}, {clinic}ನಲ್ಲಿ ನಿಮ್ಮ {proc}ಗೆ ಸಮಯ ಖಾಲಿ ಇದೆ: {day}, {time}, {dentist} ಅವರ ಜೊತೆ. ಬುಕ್ ಮಾಡಲು YES, ಬೇಡವಾದರೆ NO ಎಂದು ಉತ್ತರಿಸಿ. ಈ ಸಮಯವನ್ನು {ttl} ನಿಮಿಷ ನಿಮಗಾಗಿ ಇಡುತ್ತೇವೆ.",
+  offer: "ನಮಸ್ಕಾರ {name}, {clinic}ನಲ್ಲಿ ನಿಮ್ಮ {proc}ಗೆ ಬೇಗನೆಯ ಸಮಯ ಖಾಲಿ ಇದೆ: {day}, {time}, {dentist} ಅವರ ಜೊತೆ. ಬೇಕಾದರೆ YES, ಈಗಿನ ಬುಕಿಂಗ್ ಇರಲಿ ಎಂದರೆ NO ಎಂದು ಉತ್ತರಿಸಿ. ಮೊದಲು YES ಎಂದವರಿಗೆ ಸಿಗುತ್ತದೆ.",
+  offer_new: "ನಮಸ್ಕಾರ {name}, {clinic}ನಲ್ಲಿ ನಿಮ್ಮ {proc}ಗೆ ಸಮಯ ಖಾಲಿ ಇದೆ: {day}, {time}, {dentist} ಅವರ ಜೊತೆ. ಬುಕ್ ಮಾಡಲು YES, ಬೇಡವಾದರೆ NO ಎಂದು ಉತ್ತರಿಸಿ. ಮೊದಲು YES ಎಂದವರಿಗೆ ಸಿಗುತ್ತದೆ.",
   taken: "ಕ್ಷಮಿಸಿ {name}, {time}ರ ಸಮಯ ಈಗಷ್ಟೇ ಬುಕ್ ಆಯಿತು. ನೀವು ಇನ್ನೂ ಕಾಯುವ ಪಟ್ಟಿಯಲ್ಲಿದ್ದೀರಿ; ಇನ್ನೊಂದು ಸಮಯ ಖಾಲಿಯಾದರೆ ತಿಳಿಸುತ್ತೇವೆ.",
   booked: "ಬುಕ್ ಆಗಿದೆ: {day}, {time}, {dentist} ಅವರ ಜೊತೆ {proc}.",
   booked_moved: "ಬುಕ್ ಆಗಿದೆ: {day}, {time}, {dentist} ಅವರ ಜೊತೆ {proc}. ನಿಮ್ಮ {oldDay} {oldTime}ರ ಹಳೆಯ ಬುಕಿಂಗ್ ರದ್ದಾಗಿದೆ.",
-  expired: "{time}ರ ಸಮಯದ ಹಿಡಿತ ಮುಗಿದಿದೆ. ನೀವು ಇನ್ನೂ ಕಾಯುವ ಪಟ್ಟಿಯಲ್ಲಿದ್ದೀರಿ.",
+  expired: "{time}ರ ಸಮಯ ಈಗ ಲಭ್ಯವಿಲ್ಲ. ನೀವು ಇನ್ನೂ ಕಾಯುವ ಪಟ್ಟಿಯಲ್ಲಿದ್ದೀರಿ.",
   declined_keep: "ಪರವಾಗಿಲ್ಲ, ನಿಮ್ಮ ಈಗಿನ ಬುಕಿಂಗ್ ಹಾಗೆಯೇ ಇರುತ್ತದೆ.",
   declined_wait: "ಪರವಾಗಿಲ್ಲ, ನೀವು ಕಾಯುವ ಪಟ್ಟಿಯಲ್ಲೇ ಇರುತ್ತೀರಿ.",
   cancelled: "ಸರಿ, ನಿಮ್ಮ {day} {time}ರ ಅಪಾಯಿಂಟ್‌ಮೆಂಟ್ ರದ್ದು ಮಾಡಲಾಗಿದೆ. ಮತ್ತೆ ಬುಕ್ ಮಾಡಲು ಯಾವಾಗ ಬೇಕಾದರೂ ಮೆಸೇಜ್ ಮಾಡಿ.",
@@ -48,12 +48,12 @@ const kn: T = {
 };
 
 const hi: T = {
-  offer: "नमस्ते {name}, {clinic} में आपके {proc} के लिए पहले का समय खाली है: {day}, {time}, {dentist} के साथ। लेना हो तो YES, अपनी मौजूदा बुकिंग रखनी हो तो NO लिखें। यह समय {ttl} मिनट तक आपके लिए रखा है।",
-  offer_new: "नमस्ते {name}, {clinic} में आपके {proc} के लिए समय खाली है: {day}, {time}, {dentist} के साथ। बुक करना हो तो YES, नहीं तो NO लिखें। यह समय {ttl} मिनट तक आपके लिए रखा है।",
+  offer: "नमस्ते {name}, {clinic} में आपके {proc} के लिए पहले का समय खाली है: {day}, {time}, {dentist} के साथ। लेना हो तो YES, अपनी मौजूदा बुकिंग रखनी हो तो NO लिखें। जो पहले YES लिखेगा, उसे मिलेगा।",
+  offer_new: "नमस्ते {name}, {clinic} में आपके {proc} के लिए समय खाली है: {day}, {time}, {dentist} के साथ। बुक करना हो तो YES, नहीं तो NO लिखें। जो पहले YES लिखेगा, उसे मिलेगा।",
   taken: "माफ़ कीजिए {name}, {time} वाला समय अभी बुक हो गया। आप अब भी वेटिंग लिस्ट में हैं; दूसरा समय खाली होते ही हम बताएँगे।",
   booked: "बुक हो गया: {day}, {time} पर {dentist} के साथ {proc}।",
   booked_moved: "बुक हो गया: {day}, {time} पर {dentist} के साथ {proc}। आपकी {oldDay} {oldTime} वाली पुरानी बुकिंग हटा दी गई है।",
-  expired: "{time} वाले समय की होल्ड ख़त्म हो गई। आप अब भी वेटिंग लिस्ट में हैं।",
+  expired: "{time} वाला समय अब उपलब्ध नहीं है। आप अब भी वेटिंग लिस्ट में हैं।",
   declined_keep: "कोई बात नहीं, आपकी मौजूदा बुकिंग वैसी ही रहेगी।",
   declined_wait: "कोई बात नहीं, आप वेटिंग लिस्ट में बने रहेंगे।",
   cancelled: "ठीक है, आपका {day} {time} का अपॉइंटमेंट कैंसिल कर दिया गया है। दोबारा बुक करने के लिए कभी भी मैसेज करें।",

@@ -3,10 +3,14 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "dev": "next dev",
-    "build": "next build",
+    "dev": "next dev --webpack",
+    "build": "next build --webpack",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "eval:triage": "tsx scripts/eval-triage.ts",
+    "eval:sim": "tsx scripts/simulate.ts"
   },
   "dependencies": {
     "@ai-sdk/google": "^1.2.22",

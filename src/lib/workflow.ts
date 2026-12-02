@@ -186,53 +186,73 @@ async function runWave(db: Db, openingId: string, wave: number) {
     if (pick.length === 0) {
       const [{ n }] = await t.q<{ n: number }>("select count(*)::int as n from offers where opening_id = $1 and status = 'sent'", [o.id]);
       if (n === 0) {
-        await t.q("update openings set status = 'unfilled', closed_at = now() where id = $1", [o.id]);
+        await t.q("update openings set status = 'unfilled', closed_at = now(), next_wave_at = null where id = $1", [o.id]);
         await trace(t, { clinicId: c.id, openingId: o.id, actor: "supervisor", kind: "unfilled", summary: "Nobody left to offer; front desk notified" });
+      } else {
+        await t.q("update openings set next_wave_at = null where id = $1", [o.id]);
       }
       return;
     }
 
-    const expires = new Date(now.getTime() + c.offer_ttl_sec * 1000);
-    const ttlMin = Math.max(1, Math.round(c.offer_ttl_sec / 60));
+    const nextAt = new Date(now.getTime() + c.offer_ttl_sec * 1000);
     const dn = await dentistName(t, o.dentist_id);
     for (const [i, r] of pick.entries()) {
+      // An offer stays claimable until the latest moment this patient could still reach the clinic.
+      const validUntil = new Date(o.start.getTime() - r.c.travelMin * 60_000);
       await t.q(
         `insert into offers (opening_id, waitlist_id, patient_id, procedure_code, during, wave, rank, score, reasons, expires_at)
          values ($1, $2, $3, $4, tstzrange($5::timestamptz, $6::timestamptz, '[)'), $7, $8, $9, $10, $11)`,
         [o.id, r.c.waitlistId, r.c.patientId, r.c.procedure.code, r.start.toISOString(), r.end.toISOString(), wave, i + 1, r.score,
-          JSON.stringify(r.reasons), expires.toISOString()]);
+          JSON.stringify(r.reasons), validUntil.toISOString()]);
       const p = await getPatient(t, r.c.patientId);
-      await send(t, c, p, r.c.currentStart ? "offer" : "offer_new", { proc: r.c.procedure.name, dentist: dn, ttl: ttlMin, ...when(c, r.start, p.lang) });
+      await send(t, c, p, r.c.currentStart ? "offer" : "offer_new", { proc: r.c.procedure.name, dentist: dn, ...when(c, r.start, p.lang) });
     }
-    await t.q("update openings set status = 'offering', wave = $2 where id = $1", [o.id, wave]);
+    const last = wave >= c.max_waves;
+    await t.q("update openings set status = 'offering', wave = $2, next_wave_at = $3 where id = $1", [o.id, wave, last ? null : nextAt.toISOString()]);
+    const gap = c.offer_ttl_sec < 120 ? `${c.offer_ttl_sec} s` : `${Math.round(c.offer_ttl_sec / 60)} min`;
     await trace(t, { clinicId: c.id, openingId: o.id, actor: "outreach", kind: "wave",
-      summary: `Wave ${wave}: offered to ${pick.map((r) => r.c.name.split(" ")[0]).join(", ")} (hold ${c.offer_ttl_sec < 120 ? `${c.offer_ttl_sec} s` : `${ttlMin} min`})` });
-    await enqueue(t, { clinicId: c.id, kind: "deadline", payload: { openingId: o.id, wave }, runAt: expires, dedupeKey: `deadline:${o.id}:${wave}` });
+      summary: `Wave ${wave}: offered to ${pick.map((r) => r.c.name.split(" ")[0]).join(", ")}${last ? " (last wave)" : ` (next wave in ${gap} if no yes)`}` });
+    if (!last) await enqueue(t, { clinicId: c.id, kind: "next_wave", payload: { openingId: o.id, wave }, runAt: nextAt, dedupeKey: `next:${o.id}:${wave}` });
+    await scheduleClose(t, c.id, o);
   });
 }
 
-/** End of a wave's hold: expire unanswered offers and move to the next wave, or give up. */
-async function deadline(db: Db, openingId: string, wave: number) {
+/** Earlier offers stay open; each wave only widens who can say yes. The first yes from any wave wins. */
+async function nextWave(db: Db, openingId: string, wave: number) {
   await db.tx(async (t) => {
     const o = await getOpening(t, openingId, true);
     if (o.status !== "offering" || o.wave !== wave) return;
     const c = await getClinic(t, o.clinic_id);
-    const expired = await t.q<{ id: string; patient_id: string; start: Date }>(
-      `update offers set status = 'expired', responded_at = now() where opening_id = $1 and wave = $2 and status = 'sent'
-       returning id, patient_id, lower(during) as start`, [o.id, wave]);
-    for (const e of expired) {
-      const p = await getPatient(t, e.patient_id);
-      await send(t, c, p, "expired", { time: fmtTime(e.start, c.tz) });
-    }
-    if (o.start.getTime() <= Date.now() || wave >= c.max_waves) {
-      await t.q("update openings set status = 'unfilled', closed_at = now() where id = $1", [o.id]);
-      await trace(t, { clinicId: c.id, openingId: o.id, actor: "supervisor", kind: "unfilled",
-        summary: `No yes after ${wave} wave${wave > 1 ? "s" : ""}; front desk notified` });
-      return;
-    }
+    if (wave >= c.max_waves) return;
+    const [{ open, declined }] = await t.q<{ open: number; declined: number }>(
+      `select count(*) filter (where status = 'sent')::int as open, count(*) filter (where status = 'declined')::int as declined
+       from offers where opening_id = $1`, [o.id]);
     await trace(t, { clinicId: c.id, openingId: o.id, actor: "supervisor", kind: "next_wave",
-      summary: expired.length ? `${expired.length} offer${expired.length > 1 ? "s" : ""} expired; starting wave ${wave + 1}` : `Everyone declined; starting wave ${wave + 1}` });
+      summary: `No yes yet (${open} still open, ${declined} declined); widening to wave ${wave + 1}` });
     await enqueue(t, { clinicId: c.id, kind: "wave", payload: { openingId: o.id, wave: wave + 1 }, dedupeKey: `wave:${o.id}:${wave + 1}` });
+  });
+}
+
+/** The slot closes when no offered patient can reach the clinic in time any more. */
+async function scheduleClose(t: Db, clinicId: string, o: Opening) {
+  const [r] = await t.q<{ at: Date | null }>("select max(expires_at) as at from offers where opening_id = $1", [o.id]);
+  const at = r?.at && r.at < o.start ? r.at : new Date(o.start.getTime() - 10 * 60_000);
+  await enqueue(t, { clinicId, kind: "close", payload: { openingId: o.id }, runAt: at, dedupeKey: `close:${o.id}:${at.getTime()}` });
+}
+
+async function closeOpening(db: Db, openingId: string, why: string) {
+  await db.tx(async (t) => {
+    const o = await getOpening(t, openingId, true);
+    if (o.status !== "offering" && o.status !== "open") return;
+    const [still] = await t.q<{ n: number }>("select count(*)::int as n from offers where opening_id = $1 and status = 'sent' and expires_at > now()", [o.id]);
+    if (still.n > 0 && why === "timer") { await scheduleClose(t, o.clinic_id, o); return; } // a later wave extended the window
+    const c = await getClinic(t, o.clinic_id);
+    const expired = await t.q<{ patient_id: string; start: Date }>(
+      "update offers set status = 'expired', responded_at = now() where opening_id = $1 and status = 'sent' returning patient_id, lower(during) as start", [o.id]);
+    for (const e of expired) await send(t, c, await getPatient(t, e.patient_id), "expired", { time: fmtTime(e.start, c.tz) });
+    await t.q("update openings set status = 'unfilled', closed_at = now(), next_wave_at = null where id = $1", [o.id]);
+    await trace(t, { clinicId: c.id, openingId: o.id, actor: "supervisor", kind: "unfilled",
+      summary: `Closed without a yes after ${o.wave} wave${o.wave === 1 ? "" : "s"} (${why === "timer" ? "too close to the slot" : why}); front desk notified` });
   });
 }
 
@@ -280,7 +300,7 @@ export async function claimOffer(db: Db, offerId: string) {
        values ($1, $2, $3, $4, tstzrange($5::timestamptz, $6::timestamptz, '[)'), 'refill', $7) returning id`,
       [c.id, o.dentist_id, p.id, f.procedure_code, f.start.toISOString(), f.end.toISOString(), o.id]);
     await t.q("update offers set status = 'accepted', responded_at = now() where id = $1", [f.id]);
-    await t.q("update openings set status = 'filled', filled_appointment_id = $2, value_inr = $3, closed_at = now() where id = $1", [o.id, apt.id, pr.price_inr]);
+    await t.q("update openings set status = 'filled', filled_appointment_id = $2, value_inr = $3, closed_at = now(), next_wave_at = null where id = $1", [o.id, apt.id, pr.price_inr]);
     const [wl] = await t.q<{ current_appointment_id: string | null }>("update waitlist set status = 'booked' where id = $1 returning current_appointment_id", [f.waitlist_id]);
 
     const losers = await t.q<{ patient_id: string }>(
@@ -320,9 +340,11 @@ async function declineOffer(db: Db, offerId: string) {
     await t.q("update offers set status = 'declined', responded_at = now() where id = $1", [f.id]);
     const [{ has_current }] = await t.q<{ has_current: boolean }>("select current_appointment_id is not null as has_current from waitlist where id = $1", [f.waitlist_id]);
     await send(t, c, p, has_current ? "declined_keep" : "declined_wait");
-    const [{ n }] = await t.q<{ n: number }>("select count(*)::int as n from offers where opening_id = $1 and wave = $2 and status = 'sent'", [o.id, f.wave]);
-    if (n === 0 && o.status === "offering" && o.wave === f.wave)
-      await enqueue(t, { clinicId: c.id, kind: "deadline", payload: { openingId: o.id, wave: f.wave }, dedupeKey: `deadline:${o.id}:${f.wave}:early` });
+    const [{ n }] = await t.q<{ n: number }>("select count(*)::int as n from offers where opening_id = $1 and status = 'sent'", [o.id]);
+    if (n === 0 && o.status === "offering") {
+      if (o.wave >= c.max_waves) await enqueue(t, { clinicId: c.id, kind: "close", payload: { openingId: o.id, why: "everyone declined" }, dedupeKey: `close:${o.id}:declined` });
+      else await enqueue(t, { clinicId: c.id, kind: "next_wave", payload: { openingId: o.id, wave: o.wave }, dedupeKey: `next:${o.id}:${o.wave}:early` });
+    }
   });
 }
 
@@ -365,15 +387,18 @@ async function negotiate(db: Db, offerId: string, hhmm: string) {
 // ---------------------------------------------------------------- inbound
 
 async function handleInbound(db: Db, messageId: string) {
-  const [m] = await db.q<{ id: string; clinic_id: string; patient_id: string; body: string }>(
-    "select id, clinic_id, patient_id, body from messages where id = $1", [messageId]);
+  const [m] = await db.q<{ id: string; clinic_id: string; patient_id: string; body: string; created_at: Date }>(
+    "select id, clinic_id, patient_id, body, created_at from messages where id = $1", [messageId]);
   if (!m) return;
   const c = await getClinic(db, m.clinic_id);
   const p = await getPatient(db, m.patient_id);
-  const [offer] = await db.q<{ id: string; start: Date; pname: string; dentist: string }>(
-    `select f.id, lower(f.during) as start, pr.name as pname, d.name as dentist from offers f
+  // The offer this message can be answering: the latest one sent BEFORE the message arrived, whatever its state now.
+  // A "yes" typed before a newer offer reached the phone must not accept that newer offer.
+  const [offer] = await db.q<{ id: string; start: Date; pname: string; dentist: string; status: string }>(
+    `select f.id, lower(f.during) as start, pr.name as pname, d.name as dentist, f.status from offers f
      join openings o on o.id = f.opening_id join procedures pr on pr.code = f.procedure_code join dentists d on d.id = o.dentist_id
-     where f.patient_id = $1 and f.status = 'sent' and f.expires_at > now() order by f.sent_at desc limit 1`, [p.id]);
+     where f.patient_id = $1 and f.sent_at <= $2::timestamptz and f.sent_at > $2::timestamptz - interval '1 day'
+     order by f.sent_at desc limit 1`, [p.id, m.created_at.toISOString()]);
   const [booking] = await db.q<{ id: string; start: Date; pname: string; dentist: string }>(
     `select a.id, lower(a.during) as start, pr.name as pname, d.name as dentist from appointments a
      join procedures pr on pr.code = a.procedure_code join dentists d on d.id = a.dentist_id
@@ -389,7 +414,10 @@ async function handleInbound(db: Db, messageId: string) {
   const confident = it.confidence >= CONFIDENT;
   if (it.intent === "accept" && offer && confident) return claimOffer(db, offer.id);
   if (it.intent === "decline" && offer && confident) return declineOffer(db, offer.id);
-  if (it.intent === "counter" && offer && it.time) return negotiate(db, offer.id, it.time);
+  if (it.intent === "counter" && offer && it.time) {
+    if (offer.status === "sent") return negotiate(db, offer.id, it.time);
+    return claimOffer(db, offer.id); // no longer open: claimOffer replies "taken" or "expired" without booking
+  }
   if (it.intent === "cancel" && booking && confident) {
     await cancelAppointment(db, c.id, booking.id);
     await send(db, c, p, "cancelled", when(c, booking.start, p.lang));
@@ -420,7 +448,8 @@ async function run(db: Db, job: Job) {
   switch (job.kind) {
     case "inbound": return handleInbound(db, pl.messageId);
     case "wave": return runWave(db, pl.openingId, pl.wave);
-    case "deadline": return deadline(db, pl.openingId, pl.wave);
+    case "next_wave": return nextWave(db, pl.openingId, pl.wave);
+    case "close": return closeOpening(db, pl.openingId, pl.why ?? "timer");
     case "deliver": {
       const c = job.clinic_id ? await getClinic(db, job.clinic_id) : null;
       return deliver(db, pl.messageId, c?.chaos_llm_fail_rate ?? 0);

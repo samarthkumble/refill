@@ -58,6 +58,18 @@ describe("refill flow", () => {
     expect((await offersFor(P.meena))[1].status).toBe("sent");
   });
 
+  it("a yes typed before a newer offer arrived does not accept the newer offer", async () => {
+    await say(P.priya, "cancel please");
+    await say(P.rahul, "yes"); // Rahul wins 5 pm; Meena's 5 pm offer is withdrawn and she is offered Rahul's old slot
+    const [newer] = await db.q<{ id: string }>("select f.id from offers f join openings o on o.id = f.opening_id where f.patient_id = $1 and o.reason = 'moved_up'", [P.meena]);
+    expect(newer).toBeTruthy();
+    // Meena's "yes" was written before the newer offer reached her phone
+    await db.q("update offers set sent_at = now() + interval '1 minute' where id = $1", [newer.id]);
+    await say(P.meena, "yes yes");
+    expect((await lastOut(P.meena)).template).toBe("taken");
+    expect((await db.q<{ status: string }>("select status from offers where id = $1", [newer.id]))[0].status).toBe("sent");
+  });
+
   it("a webhook retried with the same message id is processed once", async () => {
     const id = randomUUID();
     expect((await receive(db, clinicId, P.priya, "cancel please", id)).duplicate).toBe(false);
@@ -77,23 +89,33 @@ describe("refill flow", () => {
     expect(new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Kolkata", hour: "2-digit", minute: "2-digit" }).format(a.start)).toBe("17:30");
   });
 
-  it("when wave 1 declines, wave 2 goes out; after the last wave the slot is marked unfilled", async () => {
+  it("when everyone declines, the next wave goes out at once; with nobody left the slot is closed", async () => {
     await say(P.priya, "cancel");
     await say(P.rahul, "nahi, I'll keep my date");
     await say(P.meena, "no thanks");
     expect((await offersFor(P.kiran))[0]?.status).toBe("sent"); // wave 2
-    await db.q("update offers set expires_at = now() - interval '1 second' where status = 'sent'");
-    await db.q("update jobs set run_at = now() where kind = 'deadline' and status = 'queued'");
-    await drain(db, { budgetMs: 20000 });
-    expect((await offersFor(P.kiran))[0].status).toBe("expired");
-    expect((await lastOut(P.kiran)).template).toBe("expired");
+    await say(P.kiran, "no");
+    const [o] = await db.q<{ status: string }>("select status from openings where reason = 'cancelled'");
+    expect(o.status).toBe("unfilled"); // wave 3 found nobody else who fits
   });
 
-  it("a yes after the hold expired does not book", async () => {
+  it("offers stay open across waves: a late yes from wave 1 still wins after wave 2 went out", async () => {
+    await say(P.priya, "cancel");
+    await db.q("update jobs set run_at = now() where kind = 'next_wave' and status = 'queued'");
+    await drain(db, { budgetMs: 20000 });
+    expect((await offersFor(P.kiran))[0]?.status).toBe("sent"); // wave 2 is out
+    expect((await offersFor(P.rahul))[0].status).toBe("sent"); // wave 1 still open
+    await say(P.rahul, "haan");
+    expect((await lastOut(P.rahul)).template).toBe("booked_moved");
+    expect((await offersFor(P.kiran))[0].status).toBe("withdrawn");
+  });
+
+  it("a yes after the patient could no longer reach the clinic does not book", async () => {
     await say(P.priya, "cancel");
     await db.q("update offers set expires_at = now() - interval '1 second'");
     await say(P.rahul, "yes");
     expect(await db.q("select 1 from appointments where source = 'refill'")).toHaveLength(0);
+    expect((await lastOut(P.rahul)).template).toBe("expired");
   });
 
   it("unclear messages go to the front desk instead of changing anything", async () => {

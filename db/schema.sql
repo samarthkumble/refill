@@ -83,12 +83,14 @@ create table if not exists openings (
   source_appointment_id uuid references appointments on delete set null,
   status text not null default 'open' check (status in ('open', 'offering', 'filled', 'unfilled', 'escalated', 'closed')),
   wave int not null default 0,
+  next_wave_at timestamptz,
   filled_appointment_id uuid references appointments on delete set null,
   value_inr int not null default 0,
   created_at timestamptz not null default now(),
   closed_at timestamptz
 );
 create index if not exists openings_clinic_idx on openings (clinic_id, status);
+alter table openings add column if not exists next_wave_at timestamptz;  -- added after first deploy
 
 create table if not exists offers (
   id uuid primary key default gen_random_uuid(),

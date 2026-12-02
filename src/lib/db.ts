@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -39,8 +40,40 @@ const g = globalThis as unknown as { __refillDb?: Promise<Db> };
 
 /** The app's database: Postgres when DATABASE_URL is set, otherwise an in-memory PGlite (schema applied). */
 export function db(): Promise<Db> {
-  g.__refillDb ??= process.env.DATABASE_URL ? postgresDb(process.env.DATABASE_URL) : pgliteDb();
+  g.__refillDb ??= (async () => {
+    const url = process.env.DATABASE_URL ?? process.env.POSTGRES_URL;
+    if (!url) return pgliteDb();
+    const d = await postgresDb(url);
+    await ensureSchema(d);
+    return d;
+  })().catch((e) => {
+    g.__refillDb = undefined; // let the next request retry instead of caching the failure
+    throw e;
+  });
   return g.__refillDb;
+}
+
+/**
+ * Applies the (idempotent) schema when it has changed since the database last saw it: a hash of schema.sql is kept
+ * in schema_meta. An advisory lock stops concurrent cold starts from racing each other.
+ */
+async function ensureSchema(d: Db) {
+  const hash = createHash("sha256").update(SCHEMA()).digest("hex").slice(0, 16);
+  const current = async (q: Db) => {
+    const [t] = await q.q<{ ok: boolean }>("select to_regclass('public.schema_meta') is not null as ok");
+    if (!t?.ok) return null;
+    const [r] = await q.q<{ hash: string }>("select hash from schema_meta limit 1");
+    return r?.hash ?? null;
+  };
+  if ((await current(d)) === hash) return;
+  await d.tx(async (t) => {
+    await t.q("select pg_advisory_xact_lock(724001)");
+    if ((await current(t)) === hash) return;
+    await t.q(SCHEMA());
+    await t.q("create table if not exists schema_meta (hash text not null)");
+    await t.q("delete from schema_meta");
+    await t.q("insert into schema_meta (hash) values ($1)", [hash]);
+  });
 }
 
 /** Runs the schema on a Postgres database (used by the setup script; Supabase gets it as a migration). */

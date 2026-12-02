@@ -37,7 +37,7 @@ function fitsWindows(windows: Window[], start: Date, end: Date, tz: string) {
 
 const DAY = ["", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 export const describeWindows = (ws: Window[]) =>
-  ws.length === 0 ? "any time" : ws.map((w) => `${w.days.map((d) => DAY[d]).join("/")} ${w.from}-${w.to}`).join("; ");
+  ws.length === 0 ? "any time" : ws.map((w) => `${[...w.days].sort((a, b) => a - b).map((d) => DAY[d]).join("/")} ${w.from}-${w.to}`).join("; ");
 
 /**
  * Deterministic matcher: who may be offered this opening, and in what order.
