@@ -79,7 +79,7 @@ function world(seed: number) {
     waits.push({ id: `w${waits.length}`, arrives, proc: pick(r(), PROCS), windows, urgency: uu < 0.6 ? 1 : uu < 0.9 ? 2 : 3, travel: 15 + Math.floor(r() * 46), noShows: r() < 0.15 ? 1 : 0 });
   };
   for (let i = 0; i < ASSUME.waitlistStart; i++) addWait(-Math.floor(r() * 14) * 1440);
-  for (let d = 0; d < ASSUME.days; d++) { let n = 0, L = Math.exp(-ASSUME.waitlistPerDay), p = 1; do { n++; p *= r(); } while (p > L); for (let i = 0; i < n - 1; i++) addWait(d * 1440 + Math.floor(r() * 1440)); }
+  for (let d = 0; d < ASSUME.days; d++) { const L = Math.exp(-ASSUME.waitlistPerDay); let n = 0, p = 1; do { n++; p *= r(); } while (p > L); for (let i = 0; i < n - 1; i++) addWait(d * 1440 + Math.floor(r() * 1440)); }
 
   const openings: Opening[] = [];
   for (const a of appts) {
