@@ -119,7 +119,7 @@ function Guide() {
         <li>On <b>Priya</b>&apos;s phone, tap <i>nale 5 ge baralla, sorry</i> (Kannada: &quot;can&apos;t come tomorrow at 5&quot;).</li>
         <li>Watch the agents free the slot and offer it to the two best fits.</li>
         <li>Reply yes as <b>Rahul</b> and <b>Meena</b>, fast. Only one can win.</li>
-        <li>Rahul&apos;s old booking frees up and gets refilled too. Then type anything, in your own language: Spanish, French and German get replies in kind.</li>
+        <li>Rahul&apos;s old booking frees up and gets refilled too. Then free Suresh&apos;s 11:30 filling: <b>Lucía</b> gets the offer in Spanish. Write in your own language too.</li>
       </ol>
     </div>
   );
@@ -249,6 +249,13 @@ function Trace({ s }: { s: S }) {
 // ---------------------------------------------------------------- phones
 
 function suggestions(p: Phone, tz: string): string[] {
+  const local: Record<string, { yes: string; no: string; cancel: string; ask: string }> = {
+    es: { yes: "Sí, me lo quedo", no: "No, gracias", cancel: "Lo siento, mañana no puedo ir. Cancele la cita, por favor", ask: "Hola, ¿tienen algo libre antes? Gracias" },
+    fr: { yes: "Oui, je le prends !", no: "Non merci", cancel: "Désolé, je ne pourrai pas venir demain, annulez s'il vous plaît", ask: "Bonjour, vous auriez un créneau plus tôt ?" },
+    de: { yes: "Ja, gerne!", no: "Nein danke", cancel: "Ich kann morgen leider nicht kommen, bitte absagen", ask: "Hallo, haben Sie früher einen Termin frei?" },
+  };
+  const L = local[p.lang];
+  if (L) return p.offer ? [L.yes, L.no] : p.booking ? [L.cancel] : [L.ask];
   if (p.offer) {
     const later = new Date(new Date(p.offer.start).getTime() + 15 * 60_000);
     const yes = p.lang === "hi" ? "haan done, aa jaunga" : p.lang === "kn" ? "houdu, barteeni" : "yes please!";

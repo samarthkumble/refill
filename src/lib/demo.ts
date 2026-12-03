@@ -1,5 +1,5 @@
 import type { Db } from "./db";
-import { addMin, at, local } from "./time";
+import { addMin, at, local, type Lang } from "./time";
 
 /**
  * A fictional clinic for one visitor: tomorrow's schedule for two dentists, a waitlist with varied constraints,
@@ -25,7 +25,7 @@ export async function createDemoClinic(db: Db, opts: { ttlSec?: number; now?: Da
     const everyDay = [1, 2, 3, 4, 5, 6, 7];
 
     let n = 0;
-    const patient = async (name: string, lang: "en" | "kn" | "hi", extra: { travel?: number; visits?: number; noShows?: number } = {}) => {
+    const patient = async (name: string, lang: Lang, extra: { travel?: number; visits?: number; noShows?: number } = {}) => {
       n++;
       const [p] = await t.q<{ id: string }>(
         "insert into patients (clinic_id, name, phone, lang, travel_min, visits, no_shows) values ($1, $2, $3, $4, $5, $6, $7) returning id",
@@ -55,6 +55,10 @@ export async function createDemoClinic(db: Db, opts: { ttlSec?: number; now?: Da
     const fatima = await patient("Fatima Sheikh", "hi", { travel: 40 });
     const kiran = await patient("Kiran Rai", "en", { noShows: 2, visits: 1 });
     const arjun = await patient("Arjun Kamath", "kn");
+    // visitors who write in their own language (dental tourism and expats in Mangaluru)
+    const lucia = await patient("Lucía García", "es", { travel: 30 });
+    const camille = await patient("Camille Dubois", "fr", { travel: 20, visits: 1 });
+    const jonas = await patient("Jonas Weber", "de", { travel: 40 });
 
     // the rest of tomorrow's book
     const fill = ["Anil Bhat", "Deepa Rao", "Suresh Pai", "Lata Kini", "Vikram Hegde", "Nisha Prabhu", "Ganesh Acharya", "Rekha Shenoy",
@@ -84,8 +88,11 @@ export async function createDemoClinic(db: Db, opts: { ttlSec?: number; now?: Da
     await wait(fatima, "cleaning", { daysAgo: 8, windows: [{ days: everyDay, from: "09:00", to: "13:00" }], notes: "Mornings only (school run after 1 pm)" });
     await wait(kiran, "consult", { daysAgo: 3, notes: "Wants a quick check-up" });
     await wait(arjun, "rct", { daysAgo: 6, urgency: 3, notes: "Root canal, in pain, any slot of an hour" });
+    await wait(lucia, "filling", { daysAgo: 10, urgency: 2, notes: "In Mangaluru for three weeks; wants the filling done before she flies home to Madrid" });
+    await wait(camille, "consult", { daysAgo: 4, dentist: rao.id, notes: "Lives in Mangaluru; prefers Dr. Rao" });
+    await wait(jonas, "crown_fit", { daysAgo: 7, windows: [{ days: everyDay, from: "09:00", to: "13:00" }], notes: "Crown fitting; mornings only" });
 
-    await t.q("update patients set playable = true where id = any($1::uuid[])", [[priya, rahul, meena, fatima, kiran]]);
-    return { clinicId: c.id, players: { priya, rahul, meena, fatima, kiran } };
+    await t.q("update patients set playable = true where id = any($1::uuid[])", [[priya, rahul, meena, fatima, kiran, lucia, camille, jonas]]);
+    return { clinicId: c.id, players: { priya, rahul, meena, fatima, kiran, lucia, camille, jonas } };
   });
 }

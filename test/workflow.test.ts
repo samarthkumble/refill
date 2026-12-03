@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { randomUUID } from "node:crypto";
 import { applySchema, pgliteDb, postgresDb, type Db } from "../src/lib/db";
 import { createDemoClinic } from "../src/lib/demo";
-import { drain, receive } from "../src/lib/workflow";
+import { cancelAppointment, drain, receive } from "../src/lib/workflow";
 
 let db: Db;
 let clinicId: string;
@@ -157,6 +157,16 @@ beforeEach(async () => {
     expect(m.body).toMatch(/Gracias|recepción/);
     const [{ lang }] = await db.q<{ lang: string }>("select lang from patients where id = $1", [P.meena]);
     expect(lang).toBe("es");
+  });
+
+  it("a freed 45-minute filling goes first to Lucía, in Spanish", async () => {
+    const [a] = await db.q<{ id: string }>("select a.id from appointments a join patients p on p.id = a.patient_id where p.name = 'Suresh Pai'");
+    await cancelAppointment(db, clinicId, a.id, "manual");
+    await drain(db, { budgetMs: 20000 });
+    const m = await lastOut(P.lucia);
+    expect(m.template).toBe("offer_new");
+    expect(m.body).toMatch(/^Hola Lucía, hay un hueco/);
+    expect(m.body).toMatch(/11:30/); // 24-hour clock for Spanish
   });
 
   it("unclear messages go to the front desk instead of changing anything", async () => {
