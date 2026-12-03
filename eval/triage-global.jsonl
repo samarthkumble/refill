@@ -1,0 +1,30 @@
+{"id": 2001, "text": "Sí, me lo quedo", "offer": "Cleaning and polishing on Fri, 4 Dec at 5:00 pm with Dr. Shetty", "booking": null, "intent": "accept", "time": null, "lang": "es"}
+{"id": 2002, "text": "Oui, je le prends !", "offer": "Cleaning and polishing on Fri, 4 Dec at 5:00 pm with Dr. Shetty", "booking": null, "intent": "accept", "time": null, "lang": "fr"}
+{"id": 2003, "text": "Ja, gerne, buchen Sie mich ein", "offer": "Cleaning and polishing on Fri, 4 Dec at 5:00 pm with Dr. Shetty", "booking": null, "intent": "accept", "time": null, "lang": "de"}
+{"id": 2004, "text": "No, gracias, mantengo mi cita", "offer": "Cleaning and polishing on Fri, 4 Dec at 5:00 pm with Dr. Shetty", "booking": "Cleaning and polishing on Sat, 12 Dec at 11:00 am with Dr. Shetty", "intent": "decline", "time": null, "lang": "es"}
+{"id": 2005, "text": "Non merci, je garde mon rendez-vous", "offer": "Cleaning and polishing on Fri, 4 Dec at 5:00 pm with Dr. Shetty", "booking": "Cleaning and polishing on Sat, 12 Dec at 11:00 am with Dr. Shetty", "intent": "decline", "time": null, "lang": "fr"}
+{"id": 2006, "text": "Nein danke, das passt mir nicht", "offer": "Cleaning and polishing on Fri, 4 Dec at 5:00 pm with Dr. Shetty", "booking": null, "intent": "decline", "time": null, "lang": "de"}
+{"id": 2007, "text": "¿Puedo ir a las 5:30 en vez de a las 5?", "offer": "Cleaning and polishing on Fri, 4 Dec at 5:00 pm with Dr. Shetty", "booking": null, "intent": "counter", "time": "17:30", "lang": "es"}
+{"id": 2008, "text": "Est-ce que 17h15 serait possible ?", "offer": "Cleaning and polishing on Fri, 4 Dec at 5:00 pm with Dr. Shetty", "booking": null, "intent": "counter", "time": "17:15", "lang": "fr"}
+{"id": 2009, "text": "Ginge auch 17:45 Uhr?", "offer": "Cleaning and polishing on Fri, 4 Dec at 5:00 pm with Dr. Shetty", "booking": null, "intent": "counter", "time": "17:45", "lang": "de"}
+{"id": 2010, "text": "Lo siento, mañana no puedo ir. Cancele la cita, por favor", "offer": null, "booking": "Cleaning and polishing on Fri, 4 Dec at 5:00 pm with Dr. Shetty", "intent": "cancel", "time": null, "lang": "es"}
+{"id": 2011, "text": "Désolé, je ne pourrai pas venir demain, annulez s'il vous plaît", "offer": null, "booking": "Cleaning and polishing on Fri, 4 Dec at 5:00 pm with Dr. Shetty", "intent": "cancel", "time": null, "lang": "fr"}
+{"id": 2012, "text": "Ich kann morgen leider nicht kommen, bitte absagen", "offer": null, "booking": "Cleaning and polishing on Fri, 4 Dec at 5:00 pm with Dr. Shetty", "intent": "cancel", "time": null, "lang": "de"}
+{"id": 2013, "text": "¿Podemos pasarla a la semana que viene?", "offer": null, "booking": "Cleaning and polishing on Fri, 4 Dec at 5:00 pm with Dr. Shetty", "intent": "reschedule", "time": null, "lang": "es"}
+{"id": 2014, "text": "On peut la décaler à lundi prochain ?", "offer": null, "booking": "Cleaning and polishing on Fri, 4 Dec at 5:00 pm with Dr. Shetty", "intent": "reschedule", "time": null, "lang": "fr"}
+{"id": 2015, "text": "Können wir den Termin auf nächste Woche verschieben?", "offer": null, "booking": "Cleaning and polishing on Fri, 4 Dec at 5:00 pm with Dr. Shetty", "intent": "reschedule", "time": null, "lang": "de"}
+{"id": 2016, "text": "Confirmado, mañana estaré allí", "offer": null, "booking": "Cleaning and polishing on Fri, 4 Dec at 5:00 pm with Dr. Shetty", "intent": "confirm", "time": null, "lang": "es"}
+{"id": 2017, "text": "C'est noté, je serai là demain", "offer": null, "booking": "Cleaning and polishing on Fri, 4 Dec at 5:00 pm with Dr. Shetty", "intent": "confirm", "time": null, "lang": "fr"}
+{"id": 2018, "text": "Ich komme morgen, danke für die Erinnerung", "offer": null, "booking": "Cleaning and polishing on Fri, 4 Dec at 5:00 pm with Dr. Shetty", "intent": "confirm", "time": null, "lang": "de"}
+{"id": 2019, "text": "¿Cuánto cuesta la limpieza?", "offer": null, "booking": "Cleaning and polishing on Fri, 4 Dec at 5:00 pm with Dr. Shetty", "intent": "question", "time": null, "lang": "es"}
+{"id": 2020, "text": "Est-ce qu'il y a un parking ?", "offer": null, "booking": "Cleaning and polishing on Fri, 4 Dec at 5:00 pm with Dr. Shetty", "intent": "question", "time": null, "lang": "fr"}
+{"id": 2021, "text": "Kann ich mit Karte bezahlen?", "offer": null, "booking": "Cleaning and polishing on Fri, 4 Dec at 5:00 pm with Dr. Shetty", "intent": "question", "time": null, "lang": "de"}
+{"id": 2022, "text": "Hola, buenos días", "offer": null, "booking": null, "intent": "other", "time": null, "lang": "es"}
+{"id": 2023, "text": "Merci beaucoup !", "offer": null, "booking": "Cleaning and polishing on Fri, 4 Dec at 5:00 pm with Dr. Shetty", "intent": "other", "time": null, "lang": "fr"}
+{"id": 2024, "text": "Wer ist da?", "offer": null, "booking": null, "intent": "other", "time": null, "lang": "de"}
+{"id": 2025, "text": "vale, perfecto", "offer": "Cleaning and polishing on Fri, 4 Dec at 5:00 pm with Dr. Shetty", "booking": null, "intent": "accept", "time": null, "lang": "es"}
+{"id": 2026, "text": "d'accord", "offer": "Cleaning and polishing on Fri, 4 Dec at 5:00 pm with Dr. Shetty", "booking": null, "intent": "accept", "time": null, "lang": "fr"}
+{"id": 2027, "text": "passt, bis dann", "offer": "Cleaning and polishing on Fri, 4 Dec at 5:00 pm with Dr. Shetty", "booking": null, "intent": "accept", "time": null, "lang": "de"}
+{"id": 2028, "text": "mañana no puedo, pero ¿tienen algo el sábado?", "offer": null, "booking": "Cleaning and polishing on Fri, 4 Dec at 5:00 pm with Dr. Shetty", "intent": "reschedule", "time": null, "lang": "es"}
+{"id": 2029, "text": "je ne viendrai pas", "offer": null, "booking": "Cleaning and polishing on Fri, 4 Dec at 5:00 pm with Dr. Shetty", "intent": "cancel", "time": null, "lang": "fr"}
+{"id": 2030, "text": "geht nicht, ich bin krank", "offer": null, "booking": "Cleaning and polishing on Fri, 4 Dec at 5:00 pm with Dr. Shetty", "intent": "cancel", "time": null, "lang": "de"}
