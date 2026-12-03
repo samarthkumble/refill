@@ -79,8 +79,8 @@ export default function Console({ id }: { id: string }) {
           </div>
           <div className="col-phone"><Phones s={s} id={id} onChange={refresh} /></div>
           <div className="col-trace"><Trace s={s} /></div>
-          <div className="col-wide"><Waitlist s={s} id={id} onChange={refresh} /></div>
         </div>
+        <div className="col-wide"><Waitlist s={s} id={id} onChange={refresh} /></div>
         {err && <p className="err">Connection problem: {err}. Retrying…</p>}
       </main>
     </>

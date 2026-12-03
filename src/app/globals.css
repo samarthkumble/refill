@@ -67,7 +67,7 @@ b { font-weight: 650; }
 .av.sm { width: 22px; height: 22px; font-size: 11px; display: inline-grid; margin-right: 8px; vertical-align: -6px; }
 
 /* ================================================================ top bar */
-.topbar { background: var(--ink-2); color: #eaf1f4; position: sticky; top: 0; z-index: 20; }
+.topbar { background: var(--ink-2); color: #eaf1f4; }
 .topbar-in { max-width: 1560px; margin: 0 auto; padding: 10px 20px; display: flex; align-items: center; gap: 28px; flex-wrap: wrap; }
 .brand { display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap; }
 .wordmark { display: inline-flex; gap: 8px; align-items: center; font-weight: 700; font-size: 19px; letter-spacing: -0.02em; text-decoration: none; }
@@ -89,17 +89,17 @@ b { font-weight: 650; }
 /* ================================================================ console layout */
 .console { max-width: 1560px; margin: 0 auto; padding: 18px 20px 48px; }
 .loading { padding: 80px 0; text-align: center; color: var(--muted); }
-.layout { display: grid; gap: 18px; grid-template-columns: minmax(0, 1fr) 380px 330px; grid-template-areas: "main phone trace" "wide wide wide"; align-items: start; }
+.layout { display: grid; gap: 18px; grid-template-columns: minmax(0, 1fr) 380px 330px; grid-template-areas: "main phone trace"; align-items: start; }
 .col-main { grid-area: main; display: grid; gap: 18px; min-width: 0; }
-.col-phone { grid-area: phone; position: sticky; top: 76px; }
-.col-trace { grid-area: trace; position: sticky; top: 76px; }
-.col-wide { grid-area: wide; min-width: 0; }
+.col-phone { grid-area: phone; position: sticky; top: 16px; }
+.col-trace { grid-area: trace; position: sticky; top: 16px; }
+.col-wide { min-width: 0; margin-top: 18px; position: relative; z-index: 1; }
 @media (max-width: 1380px) {
-  .layout { grid-template-columns: minmax(0, 1fr) 380px; grid-template-areas: "main phone" "main trace" "wide wide"; }
+  .layout { grid-template-columns: minmax(0, 1fr) 380px; grid-template-areas: "main phone" "main trace"; }
   .col-trace { position: static; }
 }
 @media (max-width: 980px) {
-  .layout { grid-template-columns: minmax(0, 1fr); grid-template-areas: "phone" "main" "trace" "wide"; }
+  .layout { grid-template-columns: minmax(0, 1fr); grid-template-areas: "phone" "main" "trace"; }
   .col-phone { position: static; }
 }
 
@@ -186,7 +186,7 @@ details.why .out li { background: transparent; border: 1px dashed var(--line-2);
 .score { font-variant-numeric: tabular-nums; font-weight: 650; color: var(--filled); margin-right: 6px; }
 
 /* ================================================================ trace */
-.trace-card { max-height: calc(100vh - 100px); display: flex; flex-direction: column; }
+.trace-card { max-height: calc(100vh - 32px); display: flex; flex-direction: column; }
 .trace { list-style: none; padding: 0 0 0 4px; margin: 0; overflow: auto; display: grid; gap: 0; }
 .trace li { display: grid; grid-template-columns: 14px 1fr; gap: 10px; position: relative; padding-bottom: 12px; }
 .trace li::before { content: ""; position: absolute; left: 5px; top: 14px; bottom: 0; width: 2px; background: var(--line); }
