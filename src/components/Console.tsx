@@ -7,7 +7,7 @@ import type { ClinicState } from "@/lib/state";
 type S = ClinicState;
 type Phone = S["phones"][number];
 
-const OPEN = 9 * 60, CLOSE = 20 * 60, PPM = 1.05;
+const OPEN = 9 * 60, CLOSE = 20 * 60, PPM = 0.92;
 
 async function post(url: string, body: unknown) {
   const r = await fetch(url, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
@@ -29,7 +29,10 @@ const t12 = (iso: string | Date, tz: string) => new Intl.DateTimeFormat("en-IN",
 const dayLabel = (iso: string | Date, tz: string) => new Intl.DateTimeFormat("en-IN", { timeZone: tz, weekday: "short", day: "numeric", month: "short" }).format(new Date(iso));
 const inr = (n: number) => `₹${Number(n).toLocaleString("en-IN")}`;
 const first = (n: string) => n.split(" ")[0];
+const mmss = (sec: number) => `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, "0")}`;
 const LANG: Record<string, string> = { en: "English", kn: "Kannada", hi: "Hindi", es: "Spanish", fr: "French", de: "German" };
+const HUES = [205, 160, 28, 280, 340, 95, 15, 250, 190];
+const hue = (name: string) => HUES[[...name].reduce((a, c) => a + c.charCodeAt(0), 0) % HUES.length];
 
 export default function Console({ id }: { id: string }) {
   const [s, setS] = useState<S | null>(null);
@@ -55,87 +58,103 @@ export default function Console({ id }: { id: string }) {
   }, [id]);
 
   useEffect(() => {
-    const first = setTimeout(refresh, 0);
+    const kick = setTimeout(refresh, 0);
     const t = setInterval(() => { if (document.visibilityState === "visible") refresh(); }, 1300);
-    return () => { clearTimeout(first); clearInterval(t); };
+    return () => { clearTimeout(kick); clearInterval(t); };
   }, [refresh]);
 
   const now = () => Date.now() + skew.current;
 
-  if (!s) return <main className="console"><p className="muted">{err ? <span className="err">Couldn&apos;t load the clinic: {err}</span> : "Opening the clinic…"}</p></main>;
+  if (!s) return <main className="console"><div className="loading">{err ? <span className="err">Couldn&apos;t load the clinic: {err}</span> : "Opening your clinic…"}</div></main>;
 
   return (
-    <main className="console">
+    <>
       <Bar s={s} id={id} onChange={refresh} />
-      <Guide />
-      <div className="grid">
-        <div className="stack">
-          <Chairs s={s} id={id} onChange={refresh} now={now} />
-          <Refills s={s} now={now} />
-          <Waitlist s={s} id={id} onChange={refresh} />
+      <main className="console">
+        <Steps s={s} />
+        <div className="layout">
+          <div className="col-main">
+            <Chairs s={s} id={id} onChange={refresh} now={now} />
+            <Refills s={s} now={now} />
+          </div>
+          <div className="col-phone"><Phones s={s} id={id} onChange={refresh} /></div>
+          <div className="col-trace"><Trace s={s} /></div>
+          <div className="col-wide"><Waitlist s={s} id={id} onChange={refresh} /></div>
         </div>
-        <div className="stack phones">
-          <Phones s={s} id={id} onChange={refresh} />
-          <Trace s={s} />
-        </div>
-      </div>
-      {err && <p className="err">Connection problem: {err}. Retrying…</p>}
-    </main>
+        {err && <p className="err">Connection problem: {err}. Retrying…</p>}
+      </main>
+    </>
   );
 }
 
+// ---------------------------------------------------------------- header
+
 function Bar({ s, id, onChange }: { s: S; id: string; onChange: () => void }) {
   const st = s.stats;
-  const median = st.medianSec == null ? "–" : st.medianSec < 90 ? `${Math.round(st.medianSec)} s` : `${Math.round(st.medianSec / 60)} min`;
+  const median = st.medianSec == null ? "–" : st.medianSec < 90 ? `${Math.round(st.medianSec)}s` : `${Math.round(st.medianSec / 60)}m`;
   const setChaos = async (chaos: number) => { await post(`/api/clinics/${id}/actions`, { type: "settings", chaos, ttlSec: s.clinic.ttlSec }); onChange(); };
   return (
-    <header className="bar">
-      <div>
-        <Link href="/" className="wordmark" aria-label="Refill home"><Logo /> Refill</Link>
-        <div className="small muted"><span className="clinic">{s.clinic.name}</span>, {s.clinic.city} · fictional demo clinic</div>
-      </div>
-      <div className="stats" aria-live="polite">
-        <div className="stat"><div className="v">{inr(st.recovered)}</div><div className="k">recovered</div></div>
-        <div className="stat"><div className="v">{st.filled}/{st.total}</div><div className="k">slots refilled</div></div>
-        <div className="stat"><div className="v">{median}</div><div className="k">median time to refill</div></div>
-        <div className="stat"><div className="v">{st.model}/{st.fallback}</div><div className="k">model reads / rule fallbacks</div></div>
-        <div className="stat"><div className="v">{st.retries}</div><div className="k">queue retries</div></div>
-      </div>
-      <div className="small">
-        <div className="muted">Break the model on purpose</div>
-        <div className="seg" role="group" aria-label="Injected model failure rate">
-          {[0, 0.5, 0.9].map((v) => <button key={v} aria-pressed={Math.abs(s.clinic.chaos - v) < 0.01} onClick={() => setChaos(v)}>{v * 100}% fail</button>)}
+    <header className="topbar">
+      <div className="topbar-in">
+        <div className="brand">
+          <Link href="/" className="wordmark" aria-label="Refill home"><Logo /> Refill</Link>
+          <span className="clinic">{s.clinic.name}, {s.clinic.city} <span className="tag">demo clinic</span></span>
+        </div>
+        <dl className="kpis" aria-live="polite">
+          <div><dt>Revenue kept</dt><dd className="good">{inr(st.recovered)}</dd></div>
+          <div><dt>Slots refilled</dt><dd>{st.filled}<span>/{st.total}</span></dd></div>
+          <div><dt>Median refill</dt><dd>{median}</dd></div>
+          <div><dt>AI reads</dt><dd>{st.model}<span> · {st.fallback} by rules</span></dd></div>
+        </dl>
+        <div className="chaos">
+          <span>Break the AI</span>
+          <div className="seg" role="group" aria-label="Injected model failure rate">
+            {[0, 0.5, 0.9].map((v) => <button key={v} aria-pressed={Math.abs(s.clinic.chaos - v) < 0.01} onClick={() => setChaos(v)}>{v ? `${v * 100}%` : "Off"}</button>)}
+          </div>
         </div>
       </div>
     </header>
   );
 }
 
-function Guide() {
-  return (
-    <div className="guide small">
-      <b>Try it</b>
-      <ol>
-        <li>On <b>Priya</b>&apos;s phone, tap <i>nale 5 ge baralla, sorry</i> (Kannada: &quot;can&apos;t come tomorrow at 5&quot;).</li>
-        <li>Watch the agents free the slot and offer it to the two best fits.</li>
-        <li>Reply yes as <b>Rahul</b> and <b>Meena</b>, fast. Only one can win.</li>
-        <li>Rahul&apos;s old booking frees up and gets refilled too. Then free Suresh&apos;s 11:30 filling: <b>Lucía</b> gets the offer in Spanish. Write in your own language too.</li>
-      </ol>
-    </div>
-  );
-}
-
 function Logo() {
   return (
-    <svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true">
-      <rect x="1" y="1" width="20" height="20" rx="5" fill="none" stroke="currentColor" strokeWidth="2" />
-      <rect x="5" y="9" width="12" height="7" rx="2" fill="var(--filled)" />
-      <path d="M5 6h12" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+    <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true">
+      <rect x="1.5" y="1.5" width="21" height="21" rx="6" fill="none" stroke="currentColor" strokeWidth="2" />
+      <rect x="6" y="10" width="12" height="7.5" rx="2" fill="#3fd0a0" />
+      <path d="M6 6.5h12" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
     </svg>
   );
 }
 
-// ---------------------------------------------------------------- chairs
+// ---------------------------------------------------------------- guided steps (they light up as the demo progresses)
+
+function Steps({ s }: { s: S }) {
+  const cancelled = s.openings.length > 0;
+  const offered = s.openings.some((o) => o.offers.length > 0);
+  const filled = s.openings.some((o) => o.status === "filled");
+  const cascade = s.openings.some((o) => o.reason === "moved_up");
+  const done = [cancelled, offered, filled, cascade];
+  const active = done.indexOf(false);
+  const steps: [string, React.ReactNode][] = [
+    ["Cancel", <>On <b>Priya</b>&apos;s phone tap <i>nale 5 ge baralla, sorry</i>, Kannada for &ldquo;can&apos;t come tomorrow at 5&rdquo;.</>],
+    ["Offer", <>The agents free the slot and offer it to the two best fits on the waitlist.</>],
+    ["Race", <>Say yes as <b>Rahul</b> and <b>Meena</b>, quickly. Only one can get the chair.</>],
+    ["Cascade", <>The winner&apos;s old booking is refilled too. Then free <b>Suresh</b>&apos;s 11:30 for <b>Lucía</b>, in Spanish, or write in your own language.</>],
+  ];
+  return (
+    <ol className="steps" aria-label="Try it">
+      {steps.map(([t, d], i) => (
+        <li key={t} className={done[i] ? "done" : i === active ? "now" : ""}>
+          <span className="n" aria-hidden="true">{done[i] ? "✓" : i + 1}</span>
+          <div><b>{t}</b><p>{d}</p></div>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+// ---------------------------------------------------------------- day board
 
 function Chairs({ s, id, onChange, now }: { s: S; id: string; onChange: () => void; now: () => number }) {
   useTick();
@@ -144,31 +163,37 @@ function Chairs({ s, id, onChange, now }: { s: S; id: string; onChange: () => vo
   const dayOpenings = s.openings.filter((o) => new Intl.DateTimeFormat("en-CA", { timeZone: tz }).format(new Date(o.start)) === s.day);
   const free = async (appointmentId: string) => { await post(`/api/clinics/${id}/actions`, { type: "free", appointmentId }); onChange(); };
   const top = (iso: string | Date) => (minutesOfDay(iso, tz) - OPEN) * PPM;
-  const height = (a: string | Date, b: string | Date) => Math.max(18, (minutesOfDay(b, tz) - minutesOfDay(a, tz)) * PPM - 2);
+  const height = (a: string | Date, b: string | Date) => Math.max(17, (minutesOfDay(b, tz) - minutesOfDay(a, tz)) * PPM - 3);
   return (
-    <section className="panel" aria-label="Tomorrow's chairs">
-      <h2>Tomorrow&apos;s chairs <span className="muted">{dayLabel(`${s.day}T12:00:00+05:30`, tz)} · hover a booking to free it</span></h2>
-      <div className="chairs" style={{ ["--cols" as string]: s.dentists.length, ["--mins" as string]: CLOSE - OPEN, ["--ppm" as string]: `${PPM}px` }}>
-        <div className="head" />
-        {s.dentists.map((d) => <div key={d.id} className="head">{d.name}</div>)}
-        <div className="axis">{hours.map((h) => <span key={h} style={{ top: (h - OPEN) * PPM }}>{h > 12 * 60 ? h / 60 - 12 : h / 60}{h >= 12 * 60 ? "p" : "a"}</span>)}</div>
+    <section className="card board" aria-label="Tomorrow's chairs">
+      <header className="card-h">
+        <h2>Tomorrow&apos;s chairs</h2>
+        <span className="sub">{dayLabel(`${s.day}T12:00:00+05:30`, tz)} · hover a booking to free it</span>
+        <span className="legend"><i className="lg booked" />Booked <i className="lg offer" />Refilling <i className="lg filled" />Refilled <i className="lg freed" />Freed</span>
+      </header>
+      <div className="chairs" style={{ ["--cols" as string]: s.dentists.length, ["--h" as string]: `${(CLOSE - OPEN) * PPM}px`, ["--hour" as string]: `${60 * PPM}px` }}>
+        <div />
+        {s.dentists.map((d) => <div key={d.id} className="chair-h"><span className="dot" />{d.name}</div>)}
+        <div className="axis">{hours.map((h) => <span key={h} style={{ top: (h - OPEN) * PPM }}>{h % 720 === 0 ? 12 : (h / 60) % 12}{h >= 720 ? " pm" : " am"}</span>)}</div>
         {s.dentists.map((d) => (
           <div key={d.id} className="col">
-            {s.appointments.filter((a) => a.dentistId === d.id && a.status === "cancelled").map((a) => (
-              <div key={a.id} className="blk cancelled" style={{ top: top(a.start), height: height(a.start, a.end) }}>{first(a.patient)} · {a.proc}</div>
-            ))}
-            {dayOpenings.filter((o) => o.dentistId === d.id && (o.status === "offering" || o.status === "unfilled" || o.status === "open")).map((o) => {
+            {s.appointments.filter((a) => a.dentistId === d.id && a.status === "cancelled").map((a) => {
+              const covered = dayOpenings.some((o) => o.dentistId === d.id && o.start <= a.start && o.end >= a.end && o.status !== "closed") || s.appointments.some((b) => b.dentistId === d.id && b.status === "booked" && b.start === a.start);
+              return <div key={a.id} className="blk freed" style={{ top: top(a.start), height: height(a.start, a.end) }}>{!covered && <>{first(a.patient)} cancelled</>}</div>;
+            })}
+            {dayOpenings.filter((o) => o.dentistId === d.id && ["offering", "open", "unfilled"].includes(o.status)).map((o) => {
               const left = o.nextWaveAt ? Math.max(0, Math.round((new Date(o.nextWaveAt).getTime() - now()) / 1000)) : null;
               return (
                 <div key={o.id} className={`blk opening ${o.status}`} style={{ top: top(o.start), height: height(o.start, o.end) }}>
-                  {o.status === "unfilled" ? "Not refilled" : `Refilling · wave ${o.wave}${left != null ? ` · next in ${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}` : ""}`}
+                  {o.status === "unfilled" ? <b>Not refilled</b> : <><b>Refilling</b><span>wave {o.wave}{left != null ? ` · next ${mmss(left)}` : ""}</span></>}
                 </div>
               );
             })}
             {s.appointments.filter((a) => a.dentistId === d.id && a.status === "booked").map((a) => (
-              <div key={a.id} className={`blk ${a.source === "refill" ? "refill fresh" : ""}`} style={{ top: top(a.start), height: height(a.start, a.end) }}>
-                <b>{t12(a.start, tz)}</b> {a.source === "refill" ? "Refilled: " : ""}{first(a.patient)} · {a.proc}
-                {a.source !== "refill" && <span className="acts"><button onClick={() => free(a.id)} aria-label={`Free ${a.patient}'s slot`}>Free slot</button></span>}
+              <div key={a.id} className={`blk p-${a.code} ${a.source === "refill" ? "refill" : ""} ${height(a.start, a.end) < 28 ? "short" : ""}`} style={{ top: top(a.start), height: height(a.start, a.end) }}>
+                <span className="t">{t12(a.start, tz)}</span> <b>{first(a.patient)}</b> <span className="pr">{a.proc}</span>
+                {a.source === "refill" && <span className="badge">Refilled</span>}
+                {a.source !== "refill" && <button className="free" onClick={() => free(a.id)} aria-label={`Free ${a.patient}'s slot`}>Free slot</button>}
               </div>
             ))}
           </div>
@@ -180,68 +205,81 @@ function Chairs({ s, id, onChange, now }: { s: S; id: string; onChange: () => vo
 
 // ---------------------------------------------------------------- refills
 
+const OFFER_LABEL: Record<string, string> = { sent: "no reply yet", accepted: "said yes first", withdrawn: "told it's taken", declined: "said no", expired: "too late", lost: "too late" };
+
 function Refills({ s, now }: { s: S; now: () => number }) {
   useTick();
   const tz = s.clinic.tz;
   const ranked = (openingId: string) => s.trace.find((t) => t.openingId === openingId && t.kind === "ranked")?.data as
     { ranked: { name: string; score: number; reasons: string[] }[]; rejected: { name: string; why: string }[] } | undefined;
   return (
-    <section className="panel" aria-label="Slot refills">
-      <h2>Slot refills <span className="muted">{s.clinic.waveSize} per wave · next wave after {s.clinic.ttlSec < 120 ? `${s.clinic.ttlSec} s` : `${Math.round(s.clinic.ttlSec / 60)} min`} without a yes · first yes from any wave wins</span></h2>
-      {s.openings.length === 0 && <p className="muted small">No freed slots yet. Cancel as Priya, or free any booking on the chairs above.</p>}
-      {s.openings.map((o) => {
-        const r = ranked(o.id);
-        return (
-          <article key={o.id} className="opening-card">
-            <div className="top">
-              <div><b>{o.dentist}</b>, {dayLabel(o.start, tz)} {t12(o.start, tz)}–{t12(o.end, tz)} <span className="muted small">· {String(o.reason).replace("_", " ")} · {inr(o.value)}</span></div>
-              <span className={`status ${o.status}`}>{o.status === "filled" ? `Refilled by ${first(o.filledBy ?? "")}` : o.status === "offering" ? `Offering, wave ${o.wave}` : o.status === "unfilled" ? "Not refilled" : String(o.status)}</span>
-            </div>
-            {o.offers.length > 0 && (
-              <ul className="offers">
-                {o.offers.map((f) => {
-                  const since = Math.max(0, Math.round((now() - new Date(f.sentAt).getTime()) / 1000));
-                  return (
-                    <li key={f.id}>
-                      <span className="w">wave {f.wave}</span>
-                      <span>{f.patient} {f.start !== o.start && <span className="muted small">(moved to {t12(f.start as string, tz)})</span>}</span>
-                      <span className={`ostat ${f.status}`}>{f.status === "sent" ? `no reply yet · ${Math.floor(since / 60)}:${String(since % 60).padStart(2, "0")}` : f.status === "accepted" ? "said yes first" : f.status === "withdrawn" ? "told it's taken" : String(f.status)}</span>
-                    </li>
-                  );
-                })}
-              </ul>
-            )}
-            {r && (
-              <details className="why">
-                <summary>Why these patients ({r.ranked.length} fit, {r.rejected.length} ruled out)</summary>
-                <ul>{r.ranked.map((x) => <li key={x.name}><b>{x.name}</b> {x.score} pts <span className="r">{x.reasons.join(", ")}</span></li>)}</ul>
-                {r.rejected.length > 0 && <ul>{r.rejected.map((x) => <li key={x.name} className="muted">{x.name}: {x.why}</li>)}</ul>}
-              </details>
-            )}
-          </article>
-        );
-      })}
+    <section className="card" aria-label="Slot refills">
+      <header className="card-h">
+        <h2>Slot refills</h2>
+        <span className="sub">{s.clinic.waveSize} per wave · next wave after {s.clinic.ttlSec < 120 ? `${s.clinic.ttlSec}s` : `${Math.round(s.clinic.ttlSec / 60)} min`} · first yes from any wave wins</span>
+      </header>
+      {s.openings.length === 0 && <p className="empty">No freed slots yet. Cancel as Priya, or free any booking on the board.</p>}
+      <div className="refills">
+        {s.openings.map((o) => {
+          const r = ranked(o.id);
+          return (
+            <article key={o.id} className={`refill-card st-${o.status}`}>
+              <div className="rc-top">
+                <div>
+                  <b>{t12(o.start, tz)}–{t12(o.end, tz)}</b> <span className="muted">{dayLabel(o.start, tz)} · {o.dentist}</span>
+                  <div className="small muted">{o.reason === "moved_up" ? "freed when the winner moved up" : o.reason.replace("_", " ")} · {inr(o.value)}</div>
+                </div>
+                <span className={`status ${o.status}`}>{o.status === "filled" ? `Refilled by ${first(o.filledBy ?? "")}` : o.status === "offering" ? `Offering · wave ${o.wave}` : o.status === "unfilled" ? "Not refilled" : o.status}</span>
+              </div>
+              {o.offers.length > 0 && (
+                <ul className="lane">
+                  {o.offers.map((f) => {
+                    const since = Math.max(0, Math.round((now() - new Date(f.sentAt).getTime()) / 1000));
+                    return (
+                      <li key={f.id} className={`chip-o ${f.status}`}>
+                        <span className="av" style={{ ["--h" as string]: hue(f.patient) }}>{f.patient[0]}</span>
+                        <span><b>{first(f.patient)}</b><small>wave {f.wave} · {f.status === "sent" ? `${OFFER_LABEL.sent} ${mmss(since)}` : OFFER_LABEL[f.status] ?? f.status}{f.start !== o.start ? ` · at ${t12(f.start, tz)}` : ""}</small></span>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+              {r && (
+                <details className="why">
+                  <summary>Why these patients · {r.ranked.length} fit, {r.rejected.length} ruled out</summary>
+                  <ul>{r.ranked.map((x) => <li key={x.name}><b>{x.name}</b> <span className="score">{x.score} pts</span> <span className="muted">{x.reasons.join(" · ")}</span></li>)}</ul>
+                  {r.rejected.length > 0 && <ul className="out">{r.rejected.map((x) => <li key={x.name}><b>{x.name}</b> <span className="muted">{x.why}</span></li>)}</ul>}
+                </details>
+              )}
+            </article>
+          );
+        })}
+      </div>
     </section>
   );
 }
 
-// ---------------------------------------------------------------- trace
+// ---------------------------------------------------------------- agent trace
+
+const ACTOR_LABEL: Record<string, string> = { triage: "Triage", matcher: "Matcher", outreach: "Outreach", negotiator: "Negotiator", supervisor: "Supervisor", queue: "Queue", intake: "Intake", receptionist: "Front desk" };
 
 function Trace({ s }: { s: S }) {
   const tz = s.clinic.tz;
   return (
-    <section className="panel" aria-label="Agent trace">
-      <h2>Agent trace <span className="muted">newest first</span></h2>
-      <ul className="trace">
-        {s.trace.length === 0 && <li><span /><span /><span className="muted">Agent steps appear here.</span></li>}
+    <section className="card trace-card" aria-label="Agent trace">
+      <header className="card-h"><h2>Agent trace</h2><span className="sub">live · newest first</span></header>
+      {s.trace.length === 0 && <p className="empty">Every agent step appears here, with how long it took.</p>}
+      <ol className="trace">
         {s.trace.map((t) => (
-          <li key={t.id}>
-            <span className="at">{new Intl.DateTimeFormat("en-GB", { timeZone: tz, hour: "2-digit", minute: "2-digit", second: "2-digit" }).format(new Date(t.at))}</span>
-            <span className={`actor ${t.actor}`}>{t.actor}</span>
-            <span className="sum">{t.summary}{t.ms != null && <span className="ms">{t.ms} ms</span>}</span>
+          <li key={t.id} className={`a-${t.actor}`}>
+            <span className="node" aria-hidden="true" />
+            <div>
+              <div className="th"><b>{ACTOR_LABEL[t.actor] ?? t.actor}</b><time>{new Intl.DateTimeFormat("en-GB", { timeZone: tz, hour: "2-digit", minute: "2-digit", second: "2-digit" }).format(new Date(t.at))}</time>{t.ms != null && <span className="ms">{t.ms} ms</span>}</div>
+              <p>{t.summary}</p>
+            </div>
           </li>
         ))}
-      </ul>
+      </ol>
     </section>
   );
 }
@@ -259,7 +297,7 @@ function suggestions(p: Phone, tz: string): string[] {
   if (p.offer) {
     const later = new Date(new Date(p.offer.start).getTime() + 15 * 60_000);
     const yes = p.lang === "hi" ? "haan done, aa jaunga" : p.lang === "kn" ? "houdu, barteeni" : "yes please!";
-    return [yes, `can I come at ${t12(later, tz)} instead?`, "no thanks, I'll keep my date", "ಹೌದು, ಬರುತ್ತೇನೆ"];
+    return [yes, `can I come at ${t12(later, tz)} instead?`, "no thanks, I'll keep my date"];
   }
   if (p.booking) {
     const cancel = p.lang === "kn" ? "nale 5 ge baralla, sorry" : p.lang === "hi" ? "kal nahi aa paungi, cancel kar dijiye" : "Sorry, I can't make it, please cancel";
@@ -277,7 +315,7 @@ function Phones({ s, id, onChange }: { s: S; id: string; onChange: () => void })
   const cur = s.phones.find((p) => p.id === sel) ?? s.phones[0];
   const outCount = useMemo(() => Object.fromEntries(s.phones.map((p) => [p.id, p.messages.filter((m) => m.dir === "out").length])), [s.phones]);
 
-  useEffect(() => { body.current?.scrollTo({ top: body.current.scrollHeight }); }, [cur?.id, cur?.messages.length]);
+  useEffect(() => { body.current?.scrollTo({ top: body.current.scrollHeight, behavior: "smooth" }); }, [cur?.id, cur?.messages.length]);
 
   if (!cur) return null;
   const sendMsg = async (msg: string) => {
@@ -293,37 +331,41 @@ function Phones({ s, id, onChange }: { s: S; id: string; onChange: () => void })
       setErr(e instanceof Error ? e.message : String(e));
     }
   };
+  const status = cur.offer ? "has a slot offer waiting" : cur.booking ? `booked ${dayLabel(cur.booking.start, s.clinic.tz)}, ${t12(cur.booking.start, s.clinic.tz)}` : "on the waitlist";
 
   return (
-    <section className="panel" aria-label="Patient phones">
-      <h2>Patient phones <span className="muted">you play the patients</span></h2>
-      <div className="tabs" role="tablist">
+    <section className="card phones" aria-label="Patient phones">
+      <header className="card-h"><h2>Patient phones</h2><span className="sub">you play the patients</span></header>
+      <div className="people" role="tablist">
         {s.phones.map((p) => (
-          <button key={p.id} role="tab" aria-selected={p.id === cur.id} className="tab" onClick={() => setSel(p.id)}>
-            <span className="av">{p.name[0]}</span>{first(p.name)}{p.offer && <span className="dot" aria-label="has an offer" />}
+          <button key={p.id} role="tab" aria-selected={p.id === cur.id} className="person" onClick={() => setSel(p.id)} title={`${p.name}, writes in ${LANG[p.lang]}`}>
+            <span className="av" style={{ ["--h" as string]: hue(p.name) }}>{p.name[0]}{p.offer && <i className="ping" aria-label="has an offer" />}</span>
+            <span className="pn">{first(p.name)}</span>
           </button>
         ))}
       </div>
       <div className="phone">
         <div className="ph-head">
-          <b>{cur.name}</b>
-          <span className="small muted">{LANG[cur.lang]} · {cur.booking ? `booked ${dayLabel(cur.booking.start as string, s.clinic.tz)}, ${t12(cur.booking.start as string, s.clinic.tz)}` : "on the waitlist"}</span>
+          <span className="av" style={{ ["--h" as string]: hue(cur.name) }}>{cur.name[0]}</span>
+          <div><b>{cur.name}</b><small>{LANG[cur.lang]} · {status}</small></div>
         </div>
         <div className="ph-body" ref={body}>
-          {cur.messages.length === 0 && <p className="ph-empty">No messages yet. Use a suggestion below or type anything, in any language.</p>}
+          {cur.messages.length === 0 && <p className="ph-empty">No messages yet.<br />Tap a suggestion below, or type anything in any language.</p>}
           {cur.messages.map((m, i) => (
             <div key={i} className={`bubble ${m.dir}`}>{m.body}<span className="meta">{t12(m.at, s.clinic.tz)}{m.dir === "out" ? (m.delivered ? " ✓✓" : " ✓") : ""}</span></div>
           ))}
-          {waiting[cur.id] != null && (outCount[cur.id] ?? 0) <= waiting[cur.id] && <div className="typing">Clinic is replying…</div>}
+          {waiting[cur.id] != null && (outCount[cur.id] ?? 0) <= waiting[cur.id] && <div className="typing"><i /><i /><i /></div>}
         </div>
         <div className="ph-chips">{suggestions(cur, s.clinic.tz).map((x) => <button key={x} className="chip" onClick={() => sendMsg(x)}>{x}</button>)}</div>
         <form className="ph-input" onSubmit={(e) => { e.preventDefault(); sendMsg(text); }}>
           <input value={text} onChange={(e) => setText(e.target.value)} placeholder={`Message as ${first(cur.name)}`} aria-label={`Message as ${cur.name}`} maxLength={500} />
-          <button className="btn primary" disabled={!text.trim()}>Send</button>
+          <button className="send" disabled={!text.trim()} aria-label="Send">
+            <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11.5 20 4l-6.5 17-2.5-7-8-2.5Z" fill="currentColor" /></svg>
+          </button>
         </form>
       </div>
       {err && <p className="err">{err}</p>}
-      <p className="sim-note">Simulated WhatsApp. The same endpoint would receive WhatsApp Cloud API webhooks.</p>
+      <p className="note">Simulated WhatsApp: the same endpoint would receive WhatsApp Cloud API webhooks.</p>
     </section>
   );
 }
@@ -345,9 +387,10 @@ function Waitlist({ s, id, onChange }: { s: S; id: string; onChange: () => void 
     setBusy(true); setErr(null); setParsed(null);
     try {
       const r = await post(`/api/clinics/${id}/intake`, { step: "read", note });
-      if (!r.ok) setErr(`The intake agent couldn't read it (${r.error}). Fill the fields by hand: choose a procedure below.`);
-      else setParsed(r.value);
-      if (!r.ok) setParsed({ procedure: "cleaning", dentistId: null, dentistName: null, windows: [], urgency: 1, travelMin: 45, warnings: [] });
+      if (!r.ok) {
+        setErr(`The intake agent couldn't read it (${r.error}). Check the fields by hand.`);
+        setParsed({ procedure: "cleaning", dentistId: null, dentistName: null, windows: [], urgency: 1, travelMin: 45, warnings: [] });
+      } else setParsed(r.value);
       onChange();
     } catch (e) { setErr(e instanceof Error ? e.message : String(e)); }
     finally { setBusy(false); }
@@ -363,52 +406,50 @@ function Waitlist({ s, id, onChange }: { s: S; id: string; onChange: () => void 
   };
 
   return (
-    <section className="panel" aria-label="Waitlist">
-      <h2>Waitlist <span className="muted">who would like an earlier slot</span></h2>
-      <div className="wl-wrap">
-        <table className="wl">
-          <thead><tr><th>Patient</th><th>Treatment</th><th>Can come</th><th>Waiting</th><th className="note">Note</th></tr></thead>
-          <tbody>
-            {s.waitlist.map((w) => (
-              <tr key={w.id} className={w.status}>
-                <td>{w.patient}{w.urgency === 3 ? " · urgent" : w.urgency === 2 ? " · soon" : ""}</td>
-                <td>{w.proc}{w.dentist ? ` (${w.dentist})` : ""}</td>
-                <td>{w.when}</td>
-                <td className="num">{w.status === "booked" ? "booked" : `${w.waitingDays} d`}</td>
-                <td className="muted note">{w.notes}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-      <div className="intake">
-        <label className="small muted" htmlFor="note">Add someone from a front-desk note. The intake agent reads it; you check it before it&apos;s saved.</label>
-        <textarea id="note" value={note} onChange={(e) => setNote(e.target.value)} maxLength={800} />
-        <div className="row">
-          <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Patient name" aria-label="Patient name" />
-          <select value={lang} onChange={(e) => setLang(e.target.value)} aria-label="Language for messages">
-            <option value="en">English</option><option value="kn">Kannada</option><option value="hi">Hindi</option><option value="es">Spanish</option><option value="fr">French</option><option value="de">German</option>
-          </select>
-          <button className="btn" onClick={read} disabled={busy}>{busy && !parsed ? "Reading…" : "Read note"}</button>
+    <section className="card" aria-label="Waitlist">
+      <header className="card-h"><h2>Waitlist</h2><span className="sub">patients who would like an earlier slot</span></header>
+      <div className="wl-grid">
+        <div className="wl-wrap">
+          <table className="wl">
+            <thead><tr><th>Patient</th><th>Treatment</th><th>Can come</th><th className="num">Waiting</th></tr></thead>
+            <tbody>
+              {s.waitlist.map((w) => (
+                <tr key={w.id} className={w.status}>
+                  <td><span className="av sm" style={{ ["--h" as string]: hue(w.patient) }}>{w.patient[0]}</span>{w.patient}{w.urgency === 3 ? <span className="pill-u hi">urgent</span> : w.urgency === 2 ? <span className="pill-u">soon</span> : null}<div className="note-s">{w.notes}</div></td>
+                  <td>{w.proc}{w.dentist ? <div className="note-s">{w.dentist} only</div> : null}</td>
+                  <td>{w.when}</td>
+                  <td className="num">{w.status === "booked" ? <span className="pill-b">booked</span> : `${w.waitingDays} d`}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
         </div>
-        {parsed && (
-          <div className="parsed">
-            <div className="row">
+        <div className="intake">
+          <h3>Add from a front-desk note</h3>
+          <p className="small muted">The intake agent turns the note into checked fields; you confirm before anything is saved.</p>
+          <textarea value={note} onChange={(e) => setNote(e.target.value)} maxLength={800} aria-label="Front-desk note" />
+          <div className="row">
+            <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Patient name" aria-label="Patient name" />
+            <select value={lang} onChange={(e) => setLang(e.target.value)} aria-label="Language for messages">
+              {Object.entries(LANG).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+            </select>
+          </div>
+          <button className="btn" onClick={read} disabled={busy}>{busy && !parsed ? "Reading…" : "Read note"}</button>
+          {parsed && (
+            <div className="parsed">
               <label>Treatment{" "}
                 <select value={parsed.procedure} onChange={(e) => setParsed({ ...parsed, procedure: e.target.value })}>
                   {["consult", "cleaning", "extraction", "filling", "crown_fit", "rct"].map((p) => <option key={p}>{p}</option>)}
                 </select>
               </label>
-              <span>Dentist: {parsed.dentistName ?? "any"}</span>
-              <span>Urgency: {parsed.urgency}</span>
-              <span>Notice: {parsed.travelMin ?? 45} min</span>
+              <div>Dentist: <b>{parsed.dentistName ?? "any"}</b> · urgency <b>{parsed.urgency}</b> · notice <b>{parsed.travelMin ?? 45} min</b></div>
+              <div>Can come: <b>{parsed.windows.length ? parsed.windows.map((w) => `${w.days.map((d) => DAYS[d]).join("/")} ${w.from}–${w.to}`).join("; ") : "any time"}</b></div>
+              {parsed.warnings.map((w) => <div key={w} className="warn">{w}</div>)}
+              <button className="btn primary" onClick={add} disabled={busy || !name.trim()}>Add to waitlist</button>
             </div>
-            <div>Can come: {parsed.windows.length ? parsed.windows.map((w) => `${w.days.map((d) => DAYS[d]).join("/")} ${w.from}–${w.to}`).join("; ") : "any time"}</div>
-            {parsed.warnings.map((w) => <div key={w} className="warn small">{w}</div>)}
-            <div className="row" style={{ marginTop: 8 }}><button className="btn primary" onClick={add} disabled={busy || !name.trim()}>Add to waitlist</button><span className="small muted">They get a phone here so you can play them too.</span></div>
-          </div>
-        )}
-        {err && <p className="err">{err}</p>}
+          )}
+          {err && <p className="err">{err}</p>}
+        </div>
       </div>
     </section>
   );
