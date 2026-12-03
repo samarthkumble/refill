@@ -5,10 +5,17 @@
 Refill is a crew of agents for small dental clinics in India. A patient texts *"nale 5 ge baralla, sorry"* (Kannada: "can't come tomorrow at 5"). Refill frees the slot, offers it on WhatsApp to the waitlisted patients it fits best, and books the first one who says yes. If the winner was holding a later booking, that slot is refilled in turn. Two patients saying yes at the same moment can never both get the chair: Postgres refuses the second booking.
 
 - **Live demo:** https://refill-zyrelyx.vercel.app (each visitor gets a private, fictional clinic and plays the patients)
-- **Video:** VIDEO_URL
 - Built for the [Zyrelyx Global AI Hackathon 2026](https://zyrelyx-global-ai-hackathon.devpost.com/), 1 to 7 December 2026.
 
 ![Clinic console](docs/console.png)
+
+## Try it in two minutes
+
+1. Open the [live demo](https://refill-zyrelyx.vercel.app) and click **Open the live demo**. You get a private, fictional clinic; nothing to sign in to.
+2. On **Priya**'s phone, tap *nale 5 ge baralla, sorry*. Her 5 pm slot is freed and offered to Rahul and Meena; the Agent trace shows each step.
+3. As **Rahul** and then **Meena**, tap the yes chip quickly. One gets the chair, the other is told it's taken, and Rahul's later booking is offered on in turn.
+4. Try *can I come at 5:15 pm instead?*, or hover Suresh's 11:30 booking and click **Free slot**: Lucía gets the offer in Spanish. Write to any patient in Spanish, French or German and the replies switch to that language.
+5. Under **Break the AI**, pick **90%** and repeat on a fresh demo: the agents fall back to rules, the queue retries, and nothing is double-booked.
 
 ## Why
 
