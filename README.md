@@ -5,7 +5,7 @@
 Refill is a crew of agents for small dental clinics in India. A patient texts *"nale 5 ge baralla, sorry"* (Kannada: "can't come tomorrow at 5"). Refill frees the slot, offers it on WhatsApp to the waitlisted patients it fits best, and books the first one who says yes. If the winner was holding a later booking, that slot is refilled in turn. Two patients saying yes at the same moment can never both get the chair: Postgres refuses the second booking.
 
 - **Live demo:** https://refill-zyrelyx.vercel.app (each visitor gets a private, fictional clinic and plays the patients)
-- **Demo video (2.5 min):** https://youtu.be/zlw8-bzTIlg
+- **Demo video:** https://youtu.be/zlw8-bzTIlg
 - Built for the [Zyrelyx Global AI Hackathon 2026](https://zyrelyx-global-ai-hackathon.devpost.com/), 1 to 7 December 2026.
 
 ![Clinic console](docs/console.png)
