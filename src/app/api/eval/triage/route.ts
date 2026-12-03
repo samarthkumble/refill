@@ -14,7 +14,8 @@ export const maxDuration = 300;
 export const GET = handle(async (req: Request) => {
   if (process.env.VERCEL_ENV === "production") throw new Error("not found");
   const u = new URL(req.url);
-  const set = u.searchParams.get("set") === "holdout" ? "holdout" : "main";
+  const q = u.searchParams.get("set");
+  const set = q === "holdout" || q === "global" ? q : "main";
   const rows = loadRows(set);
   const from = Number(u.searchParams.get("from") ?? 0), to = Number(u.searchParams.get("to") ?? rows.length);
   const pace = Math.min(10000, Number(u.searchParams.get("pace") ?? 4200));

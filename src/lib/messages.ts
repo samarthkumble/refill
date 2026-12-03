@@ -64,7 +64,59 @@ const hi: T = {
   unknown_offer: "धन्यवाद {name}। अभी आपके लिए कोई खाली समय का ऑफ़र नहीं मिला। रिसेप्शन से कोई जल्द ही जवाब देगा।",
 };
 
-const ALL: Record<Lang, T> = { en, kn, hi };
+
+const es: T = {
+  offer: "Hola {name}, hay un hueco antes para su {proc} en {clinic}: {day}, a las {time}, con {dentist}. Responda SÍ para quedárselo o NO para mantener su cita actual. Se lo queda el primero que responda SÍ.",
+  offer_new: "Hola {name}, hay un hueco para su {proc} en {clinic}: {day}, a las {time}, con {dentist}. Responda SÍ para reservarlo o NO para dejarlo pasar. Se lo queda el primero que responda SÍ.",
+  taken: "Lo sentimos, {name}: el hueco de las {time} se acaba de ocupar. Sigue en la lista de espera y le avisaremos si se libera otro.",
+  booked: "Reservado: {proc} el {day} a las {time} con {dentist}.",
+  booked_moved: "Reservado: {proc} el {day} a las {time} con {dentist}. Su cita del {oldDay} a las {oldTime} queda liberada.",
+  expired: "El hueco de las {time} ya no está disponible. Sigue en la lista de espera.",
+  declined_keep: "Sin problema, mantiene su cita actual.",
+  declined_wait: "Sin problema, sigue en la lista de espera.",
+  cancelled: "Entendido, su cita del {day} a las {time} queda cancelada. Escríbanos cuando quiera para pedir otra.",
+  counter_ok: "Las {time} nos va bien. Responda SÍ para reservar {proc} el {day} a las {time}.",
+  counter_no: "Lo sentimos, las {asked} no están libres. El hueco libre es a las {time}. Responda SÍ para quedárselo.",
+  handoff: "Gracias, {name}. Alguien de recepción le responderá en breve.",
+  confirmed: "Gracias, le esperamos el {day} a las {time}.",
+  unknown_offer: "Gracias, {name}. Ahora mismo no encontramos ningún hueco ofrecido para usted. Recepción le responderá en breve.",
+};
+
+const fr: T = {
+  offer: "Bonjour {name}, un créneau plus tôt s'est libéré pour votre {proc} chez {clinic} : {day} à {time}, avec {dentist}. Répondez OUI pour le prendre ou NON pour garder votre rendez-vous actuel. Le premier OUI l'emporte.",
+  offer_new: "Bonjour {name}, un créneau s'est libéré pour votre {proc} chez {clinic} : {day} à {time}, avec {dentist}. Répondez OUI pour le réserver ou NON pour passer. Le premier OUI l'emporte.",
+  taken: "Désolé {name}, le créneau de {time} vient d'être pris. Vous restez sur la liste d'attente et nous vous préviendrons si un autre se libère.",
+  booked: "Réservé : {proc} le {day} à {time} avec {dentist}.",
+  booked_moved: "Réservé : {proc} le {day} à {time} avec {dentist}. Votre rendez-vous du {oldDay} à {oldTime} est libéré.",
+  expired: "Le créneau de {time} n'est plus disponible. Vous restez sur la liste d'attente.",
+  declined_keep: "Pas de souci, vous gardez votre rendez-vous actuel.",
+  declined_wait: "Pas de souci, vous restez sur la liste d'attente.",
+  cancelled: "C'est noté, votre rendez-vous du {day} à {time} est annulé. Écrivez-nous quand vous voulez pour en reprendre un.",
+  counter_ok: "{time} nous convient. Répondez OUI pour réserver {proc} le {day} à {time}.",
+  counter_no: "Désolé, {asked} n'est pas libre. Le créneau libre est à {time}. Répondez OUI pour le prendre.",
+  handoff: "Merci {name}. Quelqu'un de l'accueil va vous répondre rapidement.",
+  confirmed: "Merci, nous vous attendons le {day} à {time}.",
+  unknown_offer: "Merci {name}. Nous ne trouvons pas de créneau proposé pour vous en ce moment. L'accueil va vous répondre rapidement.",
+};
+
+const de: T = {
+  offer: "Hallo {name}, bei {clinic} ist ein früherer Termin für {proc} frei: {day} um {time} bei {dentist}. Antworten Sie JA, um ihn zu nehmen, oder NEIN, um Ihren bisherigen Termin zu behalten. Wer zuerst JA sagt, bekommt ihn.",
+  offer_new: "Hallo {name}, bei {clinic} ist ein Termin für {proc} frei: {day} um {time} bei {dentist}. Antworten Sie JA zum Buchen oder NEIN zum Überspringen. Wer zuerst JA sagt, bekommt ihn.",
+  taken: "Leider wurde der Termin um {time} gerade vergeben, {name}. Sie bleiben auf der Warteliste, und wir melden uns, sobald wieder etwas frei wird.",
+  booked: "Gebucht: {proc} am {day} um {time} bei {dentist}.",
+  booked_moved: "Gebucht: {proc} am {day} um {time} bei {dentist}. Ihr Termin am {oldDay} um {oldTime} ist freigegeben.",
+  expired: "Der Termin um {time} ist nicht mehr verfügbar. Sie bleiben auf der Warteliste.",
+  declined_keep: "Kein Problem, Ihr bisheriger Termin bleibt bestehen.",
+  declined_wait: "Kein Problem, Sie bleiben auf der Warteliste.",
+  cancelled: "Alles klar, Ihr Termin am {day} um {time} ist storniert. Schreiben Sie uns jederzeit für einen neuen Termin.",
+  counter_ok: "{time} passt. Antworten Sie JA, um {proc} am {day} um {time} zu buchen.",
+  counter_no: "Leider ist {asked} nicht frei. Frei ist {time}. Antworten Sie JA, um diesen Termin zu nehmen.",
+  handoff: "Danke, {name}. Jemand vom Empfang meldet sich gleich bei Ihnen.",
+  confirmed: "Danke, wir sehen uns am {day} um {time}.",
+  unknown_offer: "Danke, {name}. Wir finden gerade kein offenes Terminangebot für Sie. Der Empfang meldet sich gleich.",
+};
+
+const ALL: Record<Lang, T> = { en, kn, hi, es, fr, de };
 
 export function render(name: TemplateName, lang: Lang, vars: Record<string, string | number>): string {
   const text = ALL[lang][name].replace(/\{(\w+)\}/g, (_, k: string) => {

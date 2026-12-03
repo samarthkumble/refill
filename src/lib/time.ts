@@ -30,11 +30,13 @@ export const addMin = (d: Date, m: number) => new Date(d.getTime() + m * 60_000)
 export const minutesBetween = (a: Date, b: Date) => Math.round((b.getTime() - a.getTime()) / 60_000);
 export const toMin = (hhmm: string) => Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3, 5));
 
-const LOCALE = { en: "en-IN", kn: "kn-IN", hi: "hi-IN" } as const;
+const LOCALE = { en: "en-IN", kn: "kn-IN", hi: "hi-IN", es: "es-ES", fr: "fr-FR", de: "de-DE" } as const;
 export type Lang = keyof typeof LOCALE;
 
 /** "5:30 pm" style time, digits kept Latin (how clinics write on WhatsApp). */
-export function fmtTime(d: Date, tz: string) {
+export function fmtTime(d: Date, tz: string, lang: Lang = "en") {
+  if (lang === "es" || lang === "fr" || lang === "de") // these patients read a 24-hour clock
+    return new Intl.DateTimeFormat("en-GB", { timeZone: tz, hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(d);
   return new Intl.DateTimeFormat("en-IN", { timeZone: tz, hour: "numeric", minute: "2-digit", hour12: true }).format(d);
 }
 

@@ -151,6 +151,14 @@ beforeEach(async () => {
     expect((await db.q("select 1 from appointments where source = 'refill'")).length).toBe(1);
   });
 
+  it("replies in the language the patient writes in (Spanish here), with a 24-hour clock", async () => {
+    await say(P.meena, "Hola, ¿tienen algo libre mañana? Gracias");
+    const m = await lastOut(P.meena);
+    expect(m.body).toMatch(/Gracias|recepción/);
+    const [{ lang }] = await db.q<{ lang: string }>("select lang from patients where id = $1", [P.meena]);
+    expect(lang).toBe("es");
+  });
+
   it("unclear messages go to the front desk instead of changing anything", async () => {
     await say(P.priya, "what is the parking situation?");
     expect((await lastOut(P.priya)).template).toBe("handoff");

@@ -34,13 +34,18 @@ create table if not exists patients (
   clinic_id uuid not null references clinics on delete cascade,
   name text not null,
   phone text not null,
-  lang text not null default 'en' check (lang in ('en', 'kn', 'hi')),
+  lang text not null default 'en',
   travel_min int not null default 45 check (travel_min >= 0),   -- notice needed to reach the clinic
   visits int not null default 0,
   no_shows int not null default 0,
   playable boolean not null default false,  -- demo: the visitor can type as this patient
   unique (clinic_id, phone)
 );
+
+-- languages the reply templates exist in (kept as a named constraint so it can be widened in place)
+alter table patients drop constraint if exists patients_lang_check;
+alter table patients drop constraint if exists patients_lang_ok;
+alter table patients add constraint patients_lang_ok check (lang in ('en', 'kn', 'hi', 'es', 'fr', 'de'));
 
 create table if not exists appointments (
   id uuid primary key default gen_random_uuid(),

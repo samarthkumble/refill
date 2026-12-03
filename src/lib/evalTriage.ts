@@ -4,8 +4,10 @@ import type { Db } from "./db";
 import { triage, triageRules, type IntentName } from "./triage";
 
 export type Row = { id: number; text: string; offer: string | null; booking: string | null; intent: IntentName; time: string | null; lang: string };
-export const loadRows = (set: "main" | "holdout" = "main"): Row[] =>
-  readFileSync(join(process.cwd(), "eval", set === "holdout" ? "triage-holdout.jsonl" : "triage.jsonl"), "utf8").trim().split("\n").map((l) => JSON.parse(l));
+export type SetName = "main" | "holdout" | "global";
+const FILES: Record<SetName, string> = { main: "triage.jsonl", holdout: "triage-holdout.jsonl", global: "triage-global.jsonl" };
+export const loadRows = (set: SetName = "main"): Row[] =>
+  readFileSync(join(process.cwd(), "eval", FILES[set]), "utf8").trim().split("\n").map((l) => JSON.parse(l));
 
 export type Pred = { id: number; intent: IntentName; time: string | null; confidence: number; source: "model" | "rules" | "baseline"; error?: string };
 

@@ -29,7 +29,7 @@ export const POST = handle(async (req: Request, ctx: { params: Promise<{ id: str
     const f = b.fields ?? {};
     const name = String(b.name ?? "").trim().slice(0, 60);
     if (!name) throw new Error("patient name is required");
-    const lang = ["en", "kn", "hi"].includes(String(b.lang)) ? String(b.lang) : "en";
+    const lang = ["en", "kn", "hi", "es", "fr", "de"].includes(String(b.lang)) ? String(b.lang) : "en";
     const proc = String(f.procedure);
     if (!PROCS.includes(proc)) throw new Error("unknown procedure");
     const windows = Array.isArray(f.windows) ? f.windows : [];

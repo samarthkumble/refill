@@ -5,6 +5,7 @@ import { rank, type Candidate, type Window } from "./match";
 import { render, type TemplateName } from "./messages";
 import { claim, enqueue, fail, finish, type Job } from "./queue";
 import { addMin, at, fmtDay, fmtTime, local, toMin, type Lang } from "./time";
+import { detectLang, LANG_NAME } from "./lang";
 import { triage, type Intent } from "./triage";
 
 // ---------------------------------------------------------------- rows
@@ -71,7 +72,7 @@ export async function receive(db: Db, clinicId: string, patientId: string, body:
   return { duplicate: false as const, messageId: rows[0].id };
 }
 
-const when = (c: Clinic, d: Date, lang: Lang = "en") => ({ day: fmtDay(d, c.tz, lang), time: fmtTime(d, c.tz) });
+const when = (c: Clinic, d: Date, lang: Lang = "en") => ({ day: fmtDay(d, c.tz, lang), time: fmtTime(d, c.tz, lang) });
 
 // ---------------------------------------------------------------- openings
 
@@ -408,6 +409,13 @@ async function handleInbound(db: Db, messageId: string) {
      where a.patient_id = $1 and a.status = 'booked' and lower(a.during) > now() order by lower(a.during) limit 1`, [p.id]);
   const describe = (x?: { start: Date; pname: string; dentist: string }) => x ? `${x.pname} on ${fmtDay(x.start, c.tz)} at ${fmtTime(x.start, c.tz)} with ${x.dentist}` : null;
 
+  // Reply in the language the patient writes in, when we have templates for it (detected by code, not the model).
+  const wrote = detectLang(m.body);
+  if (wrote && wrote !== p.lang) {
+    await db.q("update patients set lang = $2 where id = $1", [p.id, wrote]);
+    await trace(db, { clinicId: c.id, actor: "triage", kind: "language", summary: `${p.name.split(" ")[0]} writes in ${LANG_NAME[wrote]}: replies switch to ${LANG_NAME[wrote]}` });
+    p.lang = wrote;
+  }
   const r = await triage(db, m.body, { offer: describe(offer), booking: describe(booking) }, c.chaos_llm_fail_rate);
   const it: Intent = r.intent;
   await trace(db, { clinicId: c.id, actor: "triage", kind: "intent", ms: r.meta.ms,

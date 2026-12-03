@@ -29,7 +29,7 @@ const t12 = (iso: string | Date, tz: string) => new Intl.DateTimeFormat("en-IN",
 const dayLabel = (iso: string | Date, tz: string) => new Intl.DateTimeFormat("en-IN", { timeZone: tz, weekday: "short", day: "numeric", month: "short" }).format(new Date(iso));
 const inr = (n: number) => `₹${Number(n).toLocaleString("en-IN")}`;
 const first = (n: string) => n.split(" ")[0];
-const LANG: Record<string, string> = { en: "English", kn: "Kannada", hi: "Hindi" };
+const LANG: Record<string, string> = { en: "English", kn: "Kannada", hi: "Hindi", es: "Spanish", fr: "French", de: "German" };
 
 export default function Console({ id }: { id: string }) {
   const [s, setS] = useState<S | null>(null);
@@ -119,7 +119,7 @@ function Guide() {
         <li>On <b>Priya</b>&apos;s phone, tap <i>nale 5 ge baralla, sorry</i> (Kannada: &quot;can&apos;t come tomorrow at 5&quot;).</li>
         <li>Watch the agents free the slot and offer it to the two best fits.</li>
         <li>Reply yes as <b>Rahul</b> and <b>Meena</b>, fast. Only one can win.</li>
-        <li>Rahul&apos;s old booking frees up and gets refilled too.</li>
+        <li>Rahul&apos;s old booking frees up and gets refilled too. Then type anything, in your own language: Spanish, French and German get replies in kind.</li>
       </ol>
     </div>
   );
@@ -380,7 +380,7 @@ function Waitlist({ s, id, onChange }: { s: S; id: string; onChange: () => void 
         <div className="row">
           <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Patient name" aria-label="Patient name" />
           <select value={lang} onChange={(e) => setLang(e.target.value)} aria-label="Language for messages">
-            <option value="en">English</option><option value="kn">Kannada</option><option value="hi">Hindi</option>
+            <option value="en">English</option><option value="kn">Kannada</option><option value="hi">Hindi</option><option value="es">Spanish</option><option value="fr">French</option><option value="de">German</option>
           </select>
           <button className="btn" onClick={read} disabled={busy}>{busy && !parsed ? "Reading…" : "Read note"}</button>
         </div>
