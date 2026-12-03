@@ -9,7 +9,7 @@ import { loadRows, runBaseline, score, type Pred, type Row } from "../src/lib/ev
 import type { IntentName } from "../src/lib/triage";
 
 type Compact = [number, IntentName, string | null, number, number, string | null];
-type Recorded = { model: string; runs: { prompt: string; set: "main" | "holdout"; preds: Compact[] }[] };
+type Recorded = { model: string; runs: { prompt: string; set: "main" | "holdout" | "global"; preds: Compact[] }[] };
 
 const pct = (a: number, b: number) => `${a}/${b} (${Math.round((a / b) * 100)}%)`;
 const line = (name: string, s: ReturnType<typeof score>) =>
@@ -28,9 +28,9 @@ out.push("\"Right action\" is what Refill would actually do: act on a confident 
 out.push("A **wrong action** changes a booking or offer incorrectly. A **needless handoff** is safe but costs the receptionist a minute.");
 if (rec) out.push("", `Model: \`${rec.model}\`, temperature 0. Rows the model could not answer (rate limits) are scored with the rules fallback and counted below.`);
 
-for (const set of ["holdout", "main"] as const) {
+for (const set of ["holdout", "main", "global"] as const) {
   const rows: Row[] = loadRows(set);
-  out.push("", `## ${set === "holdout" ? "Held-out set" : "Main set"} (${rows.length} messages)`, "", ...head, line("Keyword baseline", score(rows, runBaseline(rows))));
+  out.push("", `## ${set === "holdout" ? "Held-out set" : set === "global" ? "Spanish, French and German (written for global judges; never used for tuning)" : "Main set"} (${rows.length} messages)`, "", ...head, line("Keyword baseline", score(rows, runBaseline(rows))));
   for (const run of rec?.runs.filter((r) => r.set === set) ?? []) {
     const preds = toPreds(run.preds);
     const s = score(rows, preds);

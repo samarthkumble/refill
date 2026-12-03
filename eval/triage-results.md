@@ -36,3 +36,16 @@ By language (intent right), prompt v2: en 81/83 (98%), hi 32/32 (100%), kn 31/33
 Every mistake, prompt v2:
 
 - #67 "paune chhe baje?": expected **counter 17:45**, got counter 18:15 (counter 18:15, 90%)
+
+## Spanish, French and German (written for global judges; never used for tuning) (30 messages)
+
+| | Intent right | Right action | Wrong actions | Needless handoffs | Counter time exact |
+|---|---|---|---|---|---|
+| Keyword baseline | 5/30 (17%) | 11/30 (37%) | 0 | 19 | 0/3 (0%) |
+| Refill, prompt v2 | 30/30 (100%) | 30/30 (100%) | 0 | 0 | 3/3 (100%) |
+
+By language (intent right), prompt v2: es 10/10 (100%), fr 10/10 (100%), de 10/10 (100%)
+
+Every mistake, prompt v2:
+
+None.

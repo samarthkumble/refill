@@ -45,7 +45,7 @@ flowchart LR
 | **Negotiator** | code | "5:30 instead?" moves the offer only if the dentist is free for the whole treatment, inside clinic hours, and the patient can still get there | Overlap another booking or another live offer |
 | **Supervisor** | code | State machine per slot, claims, cascades, closing the slot, handoffs | |
 
-**The rule throughout: the model reads; code decides.** Times, prices, slot choices and every outgoing message come from code and 14 fixed templates in English, Kannada and Hindi.
+**The rule throughout: the model reads; code decides.** Times, prices, slot choices and every outgoing message come from code and 14 fixed templates in English, Kannada, Hindi, Spanish, French and German.
 
 ## Engineering for the boring failures
 
@@ -90,6 +90,13 @@ Two hand-labelled sets of patient messages in English, Kannada, Hindi and Latin-
 | Keyword baseline | 67% | 77% | 5 | 29 | 8/20 |
 | Refill, prompt v1 | 97% | 98% | 1 | 2 | 20/20 |
 | Refill, prompt v2 (live) | 97% | 99% | 1 | 0 | 19/20 |
+
+| Spanish, French, German (30) | Intent right | Right action | Wrong actions | Needless handoffs | Counter-offer time exact |
+|---|---|---|---|---|---|
+| Keyword baseline | 17% | 37% | 0 | 19 | 0/3 |
+| Refill, prompt v2 (live) | **100%** | **100%** | **0** | 0 | 3/3 |
+
+The third set was written for judges who will test in their own language, committed before the model saw it, with the live prompt unchanged. Replies switch to Spanish, French or German when a patient writes in one of them (detected by code: 29 of 30 detected, none wrong, and none of the 209 English, Kannada or Hindi messages switched).
 
 `gemini-3.5-flash-lite`, temperature 0, every prediction recorded in [`eval/triage-preds.json`](eval/triage-preds.json) so `npm run eval:triage` re-scores without a key. All three v1 mistakes on the main set were Latin-script Kannada refusals (*"nale 5 ge baralla"*, *"bartilla nale"*, *"naale aagalla"*), read as rescheduling or even confirming; v2 adds a five-line Kannada glossary and fixes them, but reads the Hindi *"paune chhe"* (quarter to six) as 6:15. That slip is visible to the patient, who is asked to confirm the time. The held-out set was written after I had seen one live mistake but before any evaluation run. Every mistake is listed in [the results](eval/triage-results.md).
 
