@@ -161,6 +161,48 @@ create table if not exists trace (
 );
 create index if not exists trace_clinic_idx on trace (clinic_id, id);
 
+-- Making room: an urgent patient on a full day. The planner agent asks people to move; nothing moves until all agree.
+alter table appointments add column if not exists note text not null default '';      -- what the front desk knows about this visit
+alter table appointments add column if not exists moved_at timestamptz;              -- moved once already for someone else: not asked again
+alter table clinics add column if not exists closed_on date[] not null default '{}'; -- holidays: nobody is moved to or seen on these days
+alter table dentists add column if not exists does text[];                           -- treatments this dentist does; null = all
+
+create table if not exists cases (
+  id uuid primary key default gen_random_uuid(),
+  clinic_id uuid not null references clinics on delete cascade,
+  patient_id uuid not null references patients on delete cascade,
+  waitlist_id uuid references waitlist on delete set null,
+  procedure_code text not null references procedures,
+  dentist_id uuid references dentists on delete set null,
+  latest timestamptz not null,
+  words text not null default '',                  -- what the patient wrote
+  status text not null default 'planning' check (status in ('planning', 'asking', 'approval', 'done', 'failed', 'cancelled')),
+  plan jsonb,
+  facts jsonb not null default '{"refused": [], "avoid": [], "limits": {}}',
+  version int not null default 0,                  -- bumped by every event, so a plan made on old facts is thrown away
+  rounds int not null default 0,
+  created_at timestamptz not null default now(),
+  closed_at timestamptz
+);
+create index if not exists cases_clinic_idx on cases (clinic_id, status);
+create unique index if not exists cases_one_per_patient on cases (patient_id) where (status in ('planning', 'asking', 'approval'));
+
+create table if not exists asks (
+  id uuid primary key default gen_random_uuid(),
+  case_id uuid not null references cases on delete cascade,
+  appointment_id uuid not null references appointments on delete cascade,
+  patient_id uuid not null references patients on delete cascade,
+  dentist_id uuid not null references dentists on delete cascade,
+  was tstzrange not null,                          -- the visit as it stood when we asked
+  during tstzrange not null,                       -- where we asked them to move to
+  status text not null default 'sent' check (status in ('sent', 'agreed', 'declined', 'conditional', 'expired', 'withdrawn', 'moved')),
+  sent_at timestamptz not null default now(),
+  expires_at timestamptz not null,
+  responded_at timestamptz
+);
+create unique index if not exists asks_one_live on asks (appointment_id) where (status in ('sent', 'agreed'));
+create index if not exists asks_patient_idx on asks (patient_id, status);
+
 -- Shared circuit breaker for the model API: serverless instances share no memory, so the state lives here.
 create table if not exists breakers (
   name text primary key,

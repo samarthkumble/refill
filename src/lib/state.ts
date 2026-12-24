@@ -4,7 +4,9 @@ import { addMin, at, local } from "./time";
 import { getClinic } from "./workflow";
 
 /** Row shapes as the console receives them (timestamps arrive as ISO strings). */
-type Appt = { id: string; dentistId: string; patient: string; patientId: string; proc: string; code: string; start: string; end: string; status: string; source: string };
+type Appt = { id: string; dentistId: string; patient: string; patientId: string; proc: string; code: string; start: string; end: string; status: string; source: string; note: string; moved: boolean };
+type CaseRow = { id: string; patient: string; patientId: string; proc: string; minutes: number; status: string; words: string; rounds: number; createdAt: string; closedAt: string | null; latest: string; by: string | null; start: string | null; end: string | null; dentistId: string | null; dentist: string | null };
+type AskRow = { id: string; caseId: string; appointmentId: string; patient: string; patientId: string; proc: string; status: string; was: string; start: string; dentist: string; note: string; sentAt: string; expiresAt: string };
 type OpeningRow = { id: string; dentistId: string; dentist: string; start: string; end: string; reason: string; status: string; wave: number; nextWaveAt: string | null; value: number; createdAt: string; closedAt: string | null; filledBy: string | null };
 type OfferRow = { id: string; openingId: string; patient: string; patientId: string; status: string; wave: number; rank: number; score: number; reasons: string[]; start: string; expiresAt: string; sentAt: string; respondedAt: string | null };
 type TraceRow = { id: number; actor: string; kind: string; summary: string; data: unknown; ms: number | null; at: string; openingId: string | null };
@@ -16,10 +18,10 @@ export async function clinicState(db: Db, clinicId: string) {
   const day = local(addMin(at(local(now, c.tz).date, "12:00", c.tz), 1440), c.tz).date; // tomorrow
   const dayStart = at(day, "00:00", c.tz), dayEnd = addMin(dayStart, 1440);
 
-  const [dentists, appointments, openings, offers, waitlist, phones, msgs, trace, stats] = await Promise.all([
+  const [dentists, appointments, openings, offers, waitlist, phones, msgs, trace, stats, cases, asks] = await Promise.all([
     db.q<{ id: string; name: string }>("select id, name from dentists where clinic_id = $1 order by name desc", [clinicId]),
     db.q<Appt>(`select a.id, a.dentist_id as "dentistId", p.name as patient, p.id as "patientId", pr.name as proc, pr.code,
-                 lower(a.during) as start, upper(a.during) as "end", a.status, a.source
+                 lower(a.during) as start, upper(a.during) as "end", a.status, a.source, a.note, a.moved_at is not null as moved
           from appointments a join patients p on p.id = a.patient_id join procedures pr on pr.code = a.procedure_code
           where a.clinic_id = $1 and a.during && tstzrange($2::timestamptz, $3::timestamptz) order by lower(a.during)`,
       [clinicId, dayStart.toISOString(), dayEnd.toISOString()]),
@@ -49,17 +51,27 @@ export async function clinicState(db: Db, clinicId: string) {
          (select count(*)::int from openings where clinic_id = $1) as total,
          (select percentile_cont(0.5) within group (order by extract(epoch from closed_at - created_at))
             from openings where clinic_id = $1 and status = 'filled') as median_sec,
-         (select count(*)::int from trace where clinic_id = $1 and kind = 'intent' and data->>'source' = 'model') as model,
-         (select count(*)::int from trace where clinic_id = $1 and kind = 'intent' and data->>'source' = 'rules') as fallback,
+         (select count(*)::int from trace where clinic_id = $1 and data->>'source' = 'model') as model,
+         (select count(*)::int from trace where clinic_id = $1 and data->>'source' in ('rules', 'rules fallback')) as fallback,
          (select count(*)::int from jobs where clinic_id = $1 and status in ('queued', 'running')) as queued,
          (select count(*)::int from jobs where clinic_id = $1 and status = 'failed') as failed,
          (select count(*)::int from trace where clinic_id = $1 and kind = 'job_retry') as retries`, [clinicId]),
+    db.q<CaseRow>(`select s.id, p.name as patient, p.id as "patientId", pr.name as proc, pr.minutes, s.status, s.words, s.rounds, s.created_at as "createdAt", s.closed_at as "closedAt", s.latest,
+                 s.plan->>'by' as by, s.plan->'urgent'->>'start' as start, s.plan->'urgent'->>'end' as "end", s.plan->'urgent'->>'dentistId' as "dentistId", d.name as dentist
+          from cases s join patients p on p.id = s.patient_id join procedures pr on pr.code = s.procedure_code left join dentists d on d.id::text = s.plan->'urgent'->>'dentistId'
+          where s.clinic_id = $1 order by s.created_at desc limit 10`, [clinicId]),
+    db.q<AskRow>(`select k.id, k.case_id as "caseId", k.appointment_id as "appointmentId", p.name as patient, p.id as "patientId", pr.name as proc, k.status,
+                 lower(k.was) as was, lower(k.during) as start, d.name as dentist, a.note, k.sent_at as "sentAt", k.expires_at as "expiresAt"
+          from asks k join cases s on s.id = k.case_id join patients p on p.id = k.patient_id join appointments a on a.id = k.appointment_id
+          join procedures pr on pr.code = a.procedure_code join dentists d on d.id = k.dentist_id
+          where s.clinic_id = $1 order by k.sent_at, k.id`, [clinicId]),
   ]);
 
   return {
     clinic: { id: c.id, name: c.name, city: c.city, tz: c.tz, ttlSec: c.offer_ttl_sec, waveSize: c.wave_size, maxWaves: c.max_waves, chaos: c.chaos_llm_fail_rate },
     now, day, dentists, appointments, trace,
     openings: openings.map((o) => ({ ...o, offers: offers.filter((f) => f.openingId === o.id) })),
+    cases: cases.map((x) => ({ ...x, asks: asks.filter((k) => k.caseId === x.id) })),
     waitlist: waitlist.map((w) => ({
       id: w.id, patient: w.patient, proc: w.proc, when: describeWindows(w.windows), urgency: w.urgency, status: w.status, notes: w.notes,
       dentist: w.dentist, current: w.current, waitingDays: Math.floor((now.getTime() - new Date(w.created_at).getTime()) / 86_400_000),
@@ -68,6 +80,7 @@ export async function clinicState(db: Db, clinicId: string) {
       ...p,
       messages: msgs.filter((m) => m.patient_id === p.id).map((m) => ({ dir: m.direction, body: m.body, at: m.created_at, delivered: m.delivered })),
       offer: offers.find((f) => f.patientId === p.id && f.status === "sent") ?? null,
+      ask: asks.findLast((k) => k.patientId === p.id && (k.status === "sent" || k.status === "agreed")) ?? null,
       booking: appointments.find((a) => a.patientId === p.id && a.status === "booked") ?? null,
     })),
     stats: { ...stats[0], medianSec: stats[0].median_sec },

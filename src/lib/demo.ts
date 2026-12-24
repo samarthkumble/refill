@@ -96,3 +96,77 @@ export async function createDemoClinic(db: Db, opts: { ttlSec?: number; now?: Da
     return { clinicId: c.id, players: { priya, rahul, meena, fatima, kiran, lucia, camille, jonas } };
   });
 }
+
+type Row = [string, string, string, string?]; // time, name, treatment, front-desk note
+
+/** Tomorrow, completely full. The notes are what a receptionist knows and a calendar does not. */
+const RAO: Row[] = [
+  ["09:00", "Asha Kamath", "rct"], ["10:00", "Mohan Kudva", "filling", "Flies back to Dubai tomorrow night, home again only in March"], ["10:45", "Ravi Shetty", "consult"],
+  ["11:00", "Sunita Bhandary", "crown_fit", "Her temporary crown keeps falling off; the new one came from the lab today"], ["11:45", "Rekha Shenoy", "consult"],
+  ["12:00", "Latha Pai", "rct"], ["13:00", "Kavya Hegde", "cleaning", "Works in the building next door"], ["13:30", "Nisha Prabhu", "cleaning"],
+  ["14:00", "Harish Nayak", "extraction"], ["14:30", "Vinod Rai", "rct"], ["15:30", "Geetha Udupa", "crown_fit", "Comes from Kundapura by bus with her son, two hours each way; he took leave for this"],
+  ["16:15", "Imran Khan", "filling", "Diabetic: needs a slot soon after lunch, not later in the evening"], ["17:00", "Shreya Rao", "rct"],
+  ["18:00", "Nithin Poojary", "filling", "We already moved him twice last month and he was upset"], ["18:45", "Pooja Alva", "consult"], ["19:00", "Raghav Bhat", "rct"],
+];
+const SHETTY: Row[] = [
+  ["09:00", "Anil Bhat", "cleaning"], ["09:30", "Deepa Rao", "filling"], ["10:15", "Lata Kini", "cleaning"], ["10:45", "Yusuf Ali", "consult"], ["11:00", "Suresh Pai", "filling"],
+  ["11:45", "Vikram Hegde", "extraction"], ["12:15", "Anitha Dsa", "filling"], ["13:00", "Ganesh Acharya", "extraction"], ["13:30", "Smitha Jain", "cleaning"], ["14:00", "Prakash Naik", "filling"],
+  ["14:45", "Reena Pinto", "consult"], ["15:00", "Karthik Bhat", "cleaning"], ["15:30", "Usha Kini", "filling"], ["16:15", "Manoj Salian", "filling"], ["17:00", "Priya Nayak", "cleaning"],
+  ["17:30", "Divya Shenoy", "cleaning"], ["18:00", "Farhan Sheikh", "cleaning", "Student, stays in the hostel opposite, says any day is fine"], ["18:30", "Joel Dsouza", "filling"], ["19:15", "Seema Rai", "filling"],
+];
+
+/**
+ * The clinic a visitor opens: tomorrow is full, Arjun's tooth hurts, and making room means asking the right people.
+ * The later days have free time. All names and stories are made up.
+ */
+export async function createFullClinic(db: Db, opts: { ttlSec?: number; now?: Date } = {}) {
+  const now = opts.now ?? new Date();
+  const tz = "Asia/Kolkata";
+  return db.tx(async (t) => {
+    await t.q("delete from clinics where demo and created_at < now() - interval '1 day'");
+    const [c] = await t.q<{ id: string }>(
+      "insert into clinics (name, city, tz, offer_ttl_sec, wave_size, max_waves, demo) values ('Smile Line Dental', 'Mangaluru', $1, $2, 2, 3, true) returning id", [tz, opts.ttlSec ?? 180]);
+    const dentist = async (name: string, does: string[] | null) =>
+      (await t.q<{ id: string }>("insert into dentists (clinic_id, name, does) values ($1, $2, $3) returning id", [c.id, name, does]))[0].id;
+    const shetty = await dentist("Dr. Shetty", ["consult", "cleaning", "filling", "extraction"]);
+    const rao = await dentist("Dr. Rao", null);
+    const today = local(now, tz).date;
+    const day = (n: number) => local(addMin(at(today, "12:00", tz), n * 1440), tz).date;
+    const LANGS: Record<string, Lang> = { "Priya Nayak": "kn", "Nisha Prabhu": "kn", "Arjun Kamath": "en", "Farhan Sheikh": "hi", "Rahul Verma": "hi", "Lucía García": "es" };
+    const ids: Record<string, string> = {};
+    const patient = async (name: string, x: { travel?: number; visits?: number } = {}) => ids[name] ??= (await t.q<{ id: string }>(
+      "insert into patients (clinic_id, name, phone, lang, travel_min, visits) values ($1, $2, $3, $4, $5, $6) returning id",
+      [c.id, name, `+91 90000 ${String(10001 + Object.keys(ids).length).slice(1)}`, LANGS[name] ?? "en", x.travel ?? 30, x.visits ?? 2]))[0].id;
+    const book = async (dentistId: string, name: string, code: string, date: string, hhmm: string, note = "") => {
+      const [{ minutes }] = await t.q<{ minutes: number }>("select minutes from procedures where code = $1", [code]);
+      const s = at(date, hhmm, tz);
+      return (await t.q<{ id: string }>(
+        `insert into appointments (clinic_id, dentist_id, patient_id, procedure_code, during, note) values ($1, $2, $3, $4, tstzrange($5::timestamptz, $6::timestamptz, '[)'), $7) returning id`,
+        [c.id, dentistId, await patient(name), code, s.toISOString(), addMin(s, minutes).toISOString(), note]))[0].id;
+    };
+    await t.q("update clinics set closed_on = array[$2::date] where id = $1", [c.id, today]); // the story starts on a holiday evening
+    for (const [h, n, code, note] of RAO) await book(rao, n, code, day(1), h, note);
+    for (const [h, n, code, note] of SHETTY) await book(shetty, n, code, day(1), h, note);
+    // the next days are busy but not full
+    const later: [number, string, string, string, string][] = [
+      [2, rao, "Bharath Kulal", "rct", "09:00"], [2, rao, "Chitra Mallya", "filling", "11:00"], [2, rao, "Eshwar Gowda", "rct", "13:00"], [2, rao, "Fiona Lobo", "crown_fit", "16:00"], [2, rao, "Girish Kotian", "rct", "18:00"],
+      [2, shetty, "Hema Suvarna", "cleaning", "10:00"], [2, shetty, "Ismail Beary", "filling", "13:00"], [2, shetty, "Jyothi Karkera", "extraction", "17:00"],
+      [3, rao, "Kiran Mendon", "rct", "10:00"], [3, rao, "Lokesh Amin", "filling", "15:00"], [3, shetty, "Meghana Bangera", "cleaning", "09:30"], [3, shetty, "Naveen Shetty", "filling", "18:00"],
+    ];
+    for (const [d, den, n, code, h] of later) await book(den, n, code, day(d), h);
+
+    const rahulLater = await book(shetty, "Rahul Verma", "cleaning", day(9), "11:00");
+    const wait = async (name: string, code: string, o: { urgency?: number; daysAgo: number; current?: string; notes: string; from?: string }) => t.q(
+      `insert into waitlist (clinic_id, patient_id, procedure_code, windows, notes, urgency, current_appointment_id, created_at) values ($1, $2, $3, $4, $5, $6, $7, now() - make_interval(days => $8))`,
+      [c.id, await patient(name), code, JSON.stringify(o.from ? [{ days: [1, 2, 3, 4, 5, 6, 7], from: o.from, to: "20:00" }] : []), o.notes, o.urgency ?? 1, o.current ?? null, o.daysAgo]);
+    await patient("Arjun Kamath", { travel: 30 });
+    await wait("Arjun Kamath", "rct", { daysAgo: 2, urgency: 2, notes: "Needs a root canal on the lower right; waiting for a free hour with Dr. Rao" });
+    await wait("Rahul Verma", "cleaning", { daysAgo: 12, current: rahulLater, from: "16:00", notes: "Wants an earlier cleaning; free after 4" });
+    await wait("Meena D'Souza", "cleaning", { daysAgo: 5, urgency: 2, notes: "Sensitivity on the lower left; any time works" });
+    await wait("Lucía García", "filling", { daysAgo: 10, urgency: 2, notes: "In Mangaluru for three weeks; flies home to Madrid soon" });
+
+    const play = ["Arjun Kamath", "Kavya Hegde", "Nisha Prabhu", "Farhan Sheikh", "Priya Nayak", "Rahul Verma", "Meena D'Souza", "Lucía García"];
+    await t.q("update patients set playable = true where id = any($1::uuid[])", [play.map((n) => ids[n])]);
+    return { clinicId: c.id, ids, rao, shetty };
+  });
+}

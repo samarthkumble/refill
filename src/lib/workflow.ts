@@ -7,6 +7,7 @@ import { claim, enqueue, fail, finish, type Job } from "./queue";
 import { addMin, at, fmtDay, fmtTime, local, toMin, type Lang } from "./time";
 import { detectLang, LANG_NAME } from "./lang";
 import { triage, type Intent } from "./triage";
+import { askFor, handleAskReply, helpInPain, think, timeoutAsk, wakeCases } from "./room";
 
 // ---------------------------------------------------------------- rows
 
@@ -14,7 +15,7 @@ export type Clinic = {
   id: string; name: string; city: string; tz: string; offer_ttl_sec: number; wave_size: number; max_waves: number;
   quiet_from: string | null; quiet_to: string | null; chaos_llm_fail_rate: number; demo: boolean;
 };
-type Patient = { id: string; clinic_id: string; name: string; phone: string; lang: Lang; travel_min: number; visits: number; no_shows: number };
+export type Patient = { id: string; clinic_id: string; name: string; phone: string; lang: Lang; travel_min: number; visits: number; no_shows: number };
 type Opening = { id: string; clinic_id: string; dentist_id: string; start: Date; end: Date; reason: string; status: string; wave: number; source_appointment_id: string | null };
 type Offer = {
   id: string; opening_id: string; waitlist_id: string; patient_id: string; procedure_code: string; start: Date; end: Date;
@@ -25,7 +26,7 @@ const OPEN_HOUR = "09:00", CLOSE_HOUR = "20:00";
 const CONFIDENT = 0.6; // below this, a state-changing intent goes to the front desk instead
 
 export const getClinic = async (db: Db, id: string) => must((await db.q<Clinic>("select * from clinics where id = $1", [id]))[0], "clinic");
-const getPatient = async (db: Db, id: string) => must((await db.q<Patient>("select * from patients where id = $1", [id]))[0], "patient");
+export const getPatient = async (db: Db, id: string) => must((await db.q<Patient>("select * from patients where id = $1", [id]))[0], "patient");
 
 async function getOpening(db: Db, id: string, lock = false) {
   const rows = await db.q<Opening>(
@@ -41,9 +42,9 @@ async function getOffer(db: Db, id: string) {
   return must(rows[0], "offer");
 }
 
-const proc = async (db: Db, code: string) =>
+export const proc = async (db: Db, code: string) =>
   must((await db.q<{ code: string; name: string; minutes: number; price_inr: number }>("select * from procedures where code = $1", [code]))[0], "procedure");
-const dentistName = async (db: Db, id: string) => must((await db.q<{ name: string }>("select name from dentists where id = $1", [id]))[0], "dentist").name;
+export const dentistName = async (db: Db, id: string) => must((await db.q<{ name: string }>("select name from dentists where id = $1", [id]))[0], "dentist").name;
 
 // ---------------------------------------------------------------- trace and messages
 
@@ -72,12 +73,12 @@ export async function receive(db: Db, clinicId: string, patientId: string, body:
   return { duplicate: false as const, messageId: rows[0].id };
 }
 
-const when = (c: Clinic, d: Date, lang: Lang = "en") => ({ day: fmtDay(d, c.tz, lang), time: fmtTime(d, c.tz, lang) });
+export const when = (c: Clinic, d: Date, lang: Lang = "en") => ({ day: fmtDay(d, c.tz, lang), time: fmtTime(d, c.tz, lang) });
 
 // ---------------------------------------------------------------- openings
 
 /** Frees a booked slot and starts refilling it. */
-async function openSlot(db: Db, c: Clinic, apt: { id: string; dentist_id: string; start: Date; end: Date; procedure_code: string },
+export async function openSlot(db: Db, c: Clinic, apt: { id: string; dentist_id: string; start: Date; end: Date; procedure_code: string },
   reason: "cancelled" | "no_show" | "moved_up" | "manual", startOverride?: Date) {
   const start = startOverride ?? apt.start;
   const p = await proc(db, apt.procedure_code);
@@ -89,7 +90,9 @@ async function openSlot(db: Db, c: Clinic, apt: { id: string; dentist_id: string
   await trace(db, { clinicId: c.id, openingId: o.id, actor: "supervisor", kind: "opening",
     summary: `Slot freed (${reason.replace("_", " ")}): ${dn}, ${fmtDay(start, c.tz)} ${fmtTime(start, c.tz)}-${fmtTime(apt.end, c.tz)}`,
     data: { reason, dentist: dn } });
-  await enqueue(db, { clinicId: c.id, kind: "wave", payload: { openingId: o.id, wave: 1 }, dedupeKey: `wave:${o.id}:1` });
+  // someone in pain is waiting for a time: let the planner look at this slot before it goes to the waitlist
+  const waiting = await wakeCases(db, c.id, `a slot was freed: ${dn}, ${fmtDay(start, c.tz)} ${fmtTime(start, c.tz)}`);
+  await enqueue(db, { clinicId: c.id, kind: "wave", payload: { openingId: o.id, wave: 1 }, dedupeKey: `wave:${o.id}:1`, runAt: waiting ? new Date(Date.now() + 45_000) : undefined });
   return o.id;
 }
 
@@ -101,6 +104,7 @@ export async function cancelAppointment(db: Db, clinicId: string, appointmentId:
        where id = $1 and clinic_id = $2 for update`, [appointmentId, clinicId]);
     if (!apt || apt.status !== "booked") return null;
     await t.q("update appointments set status = 'cancelled' where id = $1", [apt.id]);
+    await t.q("update asks set status = 'withdrawn' where appointment_id = $1 and status in ('sent', 'agreed')", [apt.id]);
     if (apt.start.getTime() <= Date.now()) return null; // nothing left to refill
     return openSlot(t, c, apt, reason);
   });
@@ -416,6 +420,10 @@ async function handleInbound(db: Db, messageId: string) {
     await trace(db, { clinicId: c.id, actor: "triage", kind: "language", summary: `${p.name.split(" ")[0]} writes in ${LANG_NAME[wrote]}: replies switch to ${LANG_NAME[wrote]}` });
     p.lang = wrote;
   }
+  // Did we ask them to move their visit? Then this is the answer to that, unless a newer slot offer came after it.
+  const ask = await askFor(db, p.id, m.created_at);
+  if (ask && (!offer || offer.status !== "sent") && await handleAskReply(db, c, p, ask, m.body)) return;
+
   const r = await triage(db, m.body, { offer: describe(offer), booking: describe(booking) }, c.chaos_llm_fail_rate);
   const it: Intent = r.intent;
   await trace(db, { clinicId: c.id, actor: "triage", kind: "intent", ms: r.meta.ms,
@@ -434,6 +442,9 @@ async function handleInbound(db: Db, messageId: string) {
     await send(db, c, p, "cancelled", when(c, booking.start, p.lang));
     return;
   }
+  // Anything that is not a plain answer may be someone in pain, or someone running late: read it for that before a person gets it.
+  const plain = it.intent === "confirm" && m.body.length <= 25;
+  if (!plain && !(it.intent === "decline") && await helpInPain(db, c, p, m.body, booking?.start ?? null)) return;
   if (it.intent === "confirm" && booking && confident) {
     await send(db, c, p, "confirmed", when(c, booking.start, p.lang));
     return;
@@ -461,6 +472,8 @@ async function run(db: Db, job: Job) {
     case "wave": return runWave(db, pl.openingId, pl.wave);
     case "next_wave": return nextWave(db, pl.openingId, pl.wave);
     case "close": return closeOpening(db, pl.openingId, pl.why ?? "timer");
+    case "think": return think(db, pl.caseId);
+    case "ask_timeout": return timeoutAsk(db, pl.askId);
     case "deliver": {
       const c = job.clinic_id ? await getClinic(db, job.clinic_id) : null;
       return deliver(db, pl.messageId, c?.chaos_llm_fail_rate ?? 0);
