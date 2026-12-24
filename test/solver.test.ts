@@ -34,7 +34,7 @@ describe("solver", () => {
   });
 
   it("finds a chain: B can only come tomorrow, so F moves to make room for B", () => {
-    const facts: Facts = { refused: ["C"], avoid: [], limits: { B: [{ days: [D1] }], E: [{ days: [D1] }] } };
+    const facts: Facts = { refused: ["C"], limits: { B: [{ days: [D1] }], E: [{ days: [D1] }] } };
     const [p] = solve(world(full), need(), facts);
     expect(p.moves).toHaveLength(2);
     const b = p.moves.find((m) => m.bookingId === "B")!;
@@ -44,7 +44,7 @@ describe("solver", () => {
   });
 
   it("says there is no way when everyone who could move has refused", () => {
-    expect(solve(world(full), need(), { refused: ["B", "C"], avoid: [], limits: {} })).toEqual([]);
+    expect(solve(world(full), need(), { refused: ["B", "C"], limits: {} })).toEqual([]);
   });
 
   it("keeps a move someone already agreed to", () => {
@@ -56,7 +56,7 @@ describe("solver", () => {
   it("the checker catches a broken plan the solver would never make", () => {
     const [p] = solve(world(full), need(), NO_FACTS());
     const m = p.moves[0];
-    const f: Facts = { refused: [], avoid: [], limits: { B: [{ from: "11:00" }] } };
+    const f: Facts = { refused: [], limits: { B: [{ from: "11:00" }] } };
     expect(check(world(full), need(), { ...NO_FACTS(), refused: ["B"] }, p).join()).toMatch(/already said no/);
     expect(check(world(full), need(), f, { ...p, moves: [{ ...m, start: T(D2, "09:00"), end: T(D2, "10:00") }] }).join()).toMatch(/does not work/);
     expect(check(world(full), need(), NO_FACTS(), { ...p, moves: [{ ...m, dentistId: "shetty", start: T(D1, "10:00"), end: T(D1, "11:00") }] }).join()).toMatch(/overlap/);
@@ -74,7 +74,7 @@ describe("solver", () => {
         if (m + len <= 180 && r() < 0.85) bs.push(bk(`${bs.length}`, den, d, `${String(9 + Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`, len, "cleaning", { fixed: r() < 0.3 ? "fixed" : null }));
         m += len;
       }
-      const facts: Facts = { refused: bs.filter(() => r() < 0.1).map((b) => b.id), avoid: [], limits: Object.fromEntries(bs.filter(() => r() < 0.2).map((b) => [b.id, [{ from: "10:00" }]])) };
+      const facts: Facts = { refused: bs.filter(() => r() < 0.1).map((b) => b.id), limits: Object.fromEntries(bs.filter(() => r() < 0.2).map((b) => [b.id, [{ from: "10:00" }]])) };
       const w = world(bs), n = need();
       const plans = solve(w, n, facts);
       for (const p of plans) expect(check(w, n, facts, p)).toEqual([]);

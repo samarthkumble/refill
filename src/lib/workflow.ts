@@ -6,7 +6,7 @@ import { render, type TemplateName } from "./messages";
 import { claim, enqueue, fail, finish, type Job } from "./queue";
 import { addMin, at, fmtDay, fmtTime, local, toMin, type Lang } from "./time";
 import { detectLang, LANG_NAME } from "./lang";
-import { dangerIn } from "./planner";
+import { dangerIn } from "./reader";
 import { triage, type Intent } from "./triage";
 import { askFor, handleAskReply, emergency, handleUrgentReply, helpInPain, think, timeoutApproval, timeoutAsk, timeoutConsent, wakeCases } from "./room";
 
@@ -91,7 +91,7 @@ export async function openSlot(db: Db, c: Clinic, apt: { id: string; dentist_id:
   await trace(db, { clinicId: c.id, openingId: o.id, actor: "supervisor", kind: "opening",
     summary: `Slot freed (${reason.replace("_", " ")}): ${dn}, ${fmtDay(start, c.tz)} ${fmtTime(start, c.tz)}-${fmtTime(apt.end, c.tz)}`,
     data: { reason, dentist: dn } });
-  // someone in pain is waiting for a time: let the planner look at this slot before it goes to the waitlist
+  // someone in pain is waiting for a time: let their case look at this slot before it goes to the waitlist
   const waiting = await wakeCases(db, c.id, `a slot was freed: ${dn}, ${fmtDay(start, c.tz)} ${fmtTime(start, c.tz)}`);
   await enqueue(db, { clinicId: c.id, kind: "wave", payload: { openingId: o.id, wave: 1 }, dedupeKey: `wave:${o.id}:1`, runAt: waiting ? new Date(Date.now() + 45_000) : undefined });
   return o.id;

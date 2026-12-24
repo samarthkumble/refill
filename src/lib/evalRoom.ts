@@ -9,13 +9,13 @@ import { addMin, at, fmtDay, local } from "./time";
 import { drain, receive } from "./workflow";
 
 /**
- * The "making room" comparison. Four versions run the real product code (message in, case, plan, questions, replies, approval,
- * one transaction) on an in-memory Postgres; they differ only in who answers the note reading and the planner's choice.
- * The fifth is a plain AI agent: same model, same retries, the whole day and every note in its prompt, and calendar tools that
- * refuse overlaps. All five meet the same patients with the same hidden answers. Rules and pass marks: eval/room/README.md
+ * The "making room" comparison. Three versions run the real product code (message in, case, plan, questions, replies, approval,
+ * one transaction) on an in-memory Postgres; they differ only in who answers the note reading.
+ * The fourth is a plain AI agent: same model, same retries, the whole day and every note in its prompt, and calendar tools that
+ * refuse overlaps. All of them meet the same patients with the same hidden answers. Rules and pass marks: eval/room/README.md
  */
-export const ARMS = ["ignore", "skip", "reader", "full", "agent"] as const;
-export type Arm = (typeof ARMS)[number];
+export const ARMS = ["ignore", "skip", "reader", "agent"] as const; // `reader` is the product
+export type Arm = (typeof ARMS)[number] | "full"; // `full`, with an AI planner on top, exists only in the first recorded runs
 export type Outcome = {
   arm: Arm; day: number; seated: boolean; asked: string[]; questions: number; harmful: string[]; outsideLimit: string[]; moved: string[]; harmfulMoves: string[];
   noConsent: string[]; half: boolean; refusedByCalendar: number; aiCalls: number; aiFails: number; aiMs: number; end: string; log: string[];
@@ -89,9 +89,7 @@ async function runProduct(shared: Db, day: Day, arm: Exclude<Arm, "agent">, db: 
   const o = blank(arm, day.id), cal = calendar(), ask = patient(shared, o, db);
   db.model = async (c) => {
     if (c.promptVersion.startsWith("notes") && (arm === "ignore" || arm === "skip")) // the two versions that do not read notes
-      return { ok: true, ms: 0, attempts: 0, cached: false, value: c.schema.parse({ notes: [...c.prompt.matchAll(/^(B\d+) \|/gm)].map((m) => ({ booking: m[1], leave_alone: arm === "skip", because: "has a note", days: [], from: null, to: null })) }) };
-    if (c.promptVersion.startsWith("planner") && arm !== "full") // no planner: always the cheapest plan the search found
-      return { ok: true, ms: 0, attempts: 0, cached: false, value: c.schema.parse({ why: "cheapest plan", tool: "ask_patients", plan: "P1", avoid: [] }) };
+      return { ok: true, ms: 0, attempts: 0, cached: false, value: c.schema.parse({ notes: [...c.prompt.matchAll(/^(B\d+) \|/gm)].map((m) => ({ booking: m[1], verdict: arm === "skip" ? "leave_alone" : "ask", because: "has a note", days: [], from: null, to: null })) }) };
     return ask(c);
   };
   const w = await build(db, day, cal), r = rng(day.id * 31 + 7);

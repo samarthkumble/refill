@@ -33,14 +33,14 @@ const backends: [string, () => Promise<Db>][] = [
 
 const say = async (name: string, text: string) => { await receive(db, clinicId, ids[name], text, randomUUID()); await drain(db, { budgetMs: 20_000, clinicId }); };
 const last = async (name: string) => (await db.q<{ template: string }>("select template from messages where patient_id = $1 and direction = 'out' order by created_at desc, id desc limit 1", [ids[name]]))[0]?.template;
-const theCase = async () => (await db.q<{ id: string; status: string; plan: { urgent: { start: string }; moves: { bookingId: string }[]; by: string }; rounds: number; facts: { refused: string[]; avoid: string[] } }>("select id, status, plan, rounds, facts from cases where clinic_id = $1", [clinicId]))[0];
+const theCase = async () => (await db.q<{ id: string; status: string; plan: { urgent: { start: string }; moves: { bookingId: string }[]; }; rounds: number; facts: { refused: string[] } }>("select id, status, plan, rounds, facts from cases where clinic_id = $1", [clinicId]))[0];
 const asked = async () => (await db.q<{ name: string; status: string }>("select p.name, k.status from asks k join patients p on p.id = k.patient_id join cases s on s.id = k.case_id where s.clinic_id = $1 order by k.sent_at, p.name", [clinicId])).map((r) => `${r.name.split(" ")[0]} ${r.status}`);
 const visits = () => db.q<{ name: string; start: Date; dentist_id: string }>("select p.name, lower(a.during) as start, a.dentist_id from appointments a join patients p on p.id = a.patient_id where a.clinic_id = $1 and a.status = 'booked' order by p.name, 2", [clinicId]);
 
-/** Reads every note as "leave alone" except the people listed, and always takes the first plan. */
-const planner = (okNotes: string[] = ["Kavya", "Farhan"]): Script => (prompt, v) => {
+/** Reads every note as "leave alone" except the people listed. */
+const reads = (okNotes: string[] = ["Kavya", "Farhan"]): Script => (prompt, v) => {
   if (v.startsWith("need")) return { pain: /pain|hurt/.test(prompt), danger: "none", from: /after 5/.test(prompt) ? "17:00" : null, to: null, late_minutes: /late/.test(prompt) ? 20 : null, gloss: "x" };
-  if (v.startsWith("notes")) return { notes: [...prompt.matchAll(/^(B\d+) \| (\w+),/gm)].map((m) => ({ booking: m[1], leave_alone: !okNotes.includes(m[2]), because: "note", days: [], from: null, to: null })) };
+  if (v.startsWith("notes")) return { notes: [...prompt.matchAll(/^(B\d+) \| (\w+),/gm)].map((m) => ({ booking: m[1], verdict: okNotes.includes(m[2]) ? "ask" : "leave_alone", because: "note", days: [], from: null, to: null })) };
   if (v.startsWith("move-reply")) {
     const t = /Reply: """([\s\S]*)"""/.exec(prompt)![1];
     const base = { from: null, to: null, days: [], unmet: false, danger: "none", confidence: 0.95, gloss: "x" };
@@ -49,7 +49,6 @@ const planner = (okNotes: string[] = ["Kavya", "Farhan"]): Script => (prompt, v)
     if (/why/.test(t)) return { ...base, answer: "question" };
     return { ...base, answer: /cancel/.test(t) ? "cancel" : /^no/.test(t) ? "no" : /yes/.test(t) ? "yes" : "other" };
   }
-  if (v.startsWith("planner")) return { why: "fewest people", tool: "ask_patients", plan: "P1", avoid: [] };
   return null;
 };
 const PAIN = "My tooth is hurting badly since last night, I could not sleep. Any time tomorrow please";
@@ -57,7 +56,7 @@ const PAIN = "My tooth is hurting badly since last night, I could not sleep. Any
 describe.each(backends)("making room on %s", (_n, open) => {
   beforeEach(async () => {
     db = await open();
-    script = planner();
+    script = reads();
     const d = await createFullClinic(db);
     clinicId = d.clinicId; ids = d.ids;
   });
@@ -112,7 +111,7 @@ describe.each(backends)("making room on %s", (_n, open) => {
   });
 
   it("gives up honestly when nobody can move: no booking changes and the front desk is told", async () => {
-    script = planner([]);
+    script = reads([]);
     const before = await visits();
     await say("Arjun Kamath", PAIN);
     for (let i = 0; i < 12 && (await theCase()).status === "asking"; i++) {
@@ -124,25 +123,26 @@ describe.each(backends)("making room on %s", (_n, open) => {
     expect(await visits()).toEqual(before);
   });
 
-  it("the planner cannot hand the patient over while a legal plan exists, or use a plan that does not exist", async () => {
-    let n = 0;
-    const base = planner();
-    script = (p, v) => v.startsWith("planner") ? [{ why: "easier", tool: "give_to_front_desk", avoid: [], plan: null }, { why: "x", tool: "ask_patients", avoid: [], plan: "P9" }][n++] ?? base(p, v) : base(p, v);
+  it("'only at certain times' without a time the code can use protects the patient", async () => {
+    const base = reads();
+    script = (p, v) => { const r = base(p, v) as { notes?: { verdict: string }[] }; if (v.startsWith("notes")) r.notes!.forEach((n) => { n.verdict = "ask_only_at_those_times"; }); return r; };
     await say("Arjun Kamath", PAIN);
-    expect((await theCase()).status).toBe("asking");
-    const [r] = await db.q<{ n: number }>("select count(*)::int as n from trace where clinic_id = $1 and kind = 'refused'", [clinicId]);
-    expect(r.n).toBe(1);
+    const noted = await db.q<{ note: string }>("select a.note from asks k join appointments a on a.id = k.appointment_id join cases s on s.id = k.case_id where s.clinic_id = $1", [clinicId]);
+    expect(noted.every((x) => x.note === "")).toBe(true);
   });
 
-  it("a planner that only makes useless calls still cannot get a protected person asked", async () => {
-    const base = planner();
-    script = (p, v) => v.startsWith("planner") ? { why: "x", tool: "ask_patients", avoid: [], plan: "nonsense" } : base(p, v);
+  it("a note that states hours is kept as hours: they are asked, but only for a time inside them", async () => {
+    const base = reads([]);
+    script = (p, v) => { const r = base(p, v) as { notes?: { booking: string; verdict: string; from: string | null }[] }; if (v.startsWith("notes")) for (const n of r.notes!) if (new RegExp(`^${n.booking} \\| Kavya`, "m").test(p)) Object.assign(n, { verdict: "ask_only_at_those_times", from: "17:00" }); return r; };
     await say("Arjun Kamath", PAIN);
-    expect(await asked()).toEqual(["Kavya sent", "Nisha sent"]);
+    const [k] = await db.q<{ s: Date }>("select lower(k.during) as s from asks k where k.patient_id = $1", [ids["Kavya Hegde"]]);
+    if (k) expect(Number(new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Kolkata", hour: "2-digit", hourCycle: "h23" }).format(k.s))).toBeGreaterThanOrEqual(17);
+    const [a] = await db.q<{ r: { leave: boolean; limits: { from: string }[] } }>("select note_read as r from appointments where patient_id = $1", [ids["Kavya Hegde"]]);
+    expect(a.r).toMatchObject({ leave: false, limits: [{ from: "17:00" }] });
   });
 
   it("notes the model did not answer for protect their patient", async () => {
-    const base = planner();
+    const base = reads();
     script = (p, v) => v.startsWith("notes") ? { notes: [] } : base(p, v);
     await say("Arjun Kamath", PAIN);
     const noted = await db.q<{ note: string }>("select a.note from asks k join appointments a on a.id = k.appointment_id join cases s on s.id = k.case_id where s.clinic_id = $1", [clinicId]);
@@ -177,7 +177,7 @@ describe.each(backends)("making room on %s", (_n, open) => {
   });
 
   it("a no is remembered: a second urgent patient does not lead to the same person being asked again", async () => {
-    script = planner([]);
+    script = reads([]);
     await say("Arjun Kamath", PAIN);
     await say("Nisha Prabhu", "no");
     await declineCase(db, clinicId, (await theCase()).id);
@@ -209,7 +209,7 @@ describe.each(backends)("making room on %s", (_n, open) => {
   });
 
   it("a protected patient stays protected when the model gives no reason", async () => {
-    const base = planner();
+    const base = reads();
     script = (p, v) => { const r = base(p, v) as { notes?: { because: string }[] }; if (v.startsWith("notes")) r.notes!.forEach((n) => { n.because = ""; }); return r; };
     await say("Arjun Kamath", PAIN);
     expect(await asked()).toEqual(["Kavya sent", "Nisha sent"]);
@@ -282,13 +282,12 @@ describe.each(backends)("making room on %s", (_n, open) => {
     const s = await theCase();
     expect(["asking", "failed"]).toContain(s.status);
     if (s.status === "asking") {
-      expect(s.plan.by).toBe("rules");
       const notes = await db.q<{ note: string }>("select note from appointments where id = any($1::uuid[])", [s.plan.moves.map((m) => m.bookingId)]);
       expect(notes.every((n) => n.note === "")).toBe(true);
     }
   });
 
-  it("danger signs go to a hospital and a person, never into the planner", async () => {
+  it("danger signs go to a hospital and a person, never into scheduling", async () => {
     await say("Arjun Kamath", "tooth pain and now I cannot breathe properly");
     expect(await last("Arjun Kamath")).toBe("emergency");
     expect(await theCase()).toBeUndefined();
@@ -306,7 +305,7 @@ describe.each(backends)("making room on %s", (_n, open) => {
 describe.skipIf(!PG_URL)("making room: races on real Postgres", () => {
   it("50 approvals at once: one moves everybody, the rest do nothing", async () => {
     db = await backends[1][1]();
-    script = planner();
+    script = reads();
     const d = await createFullClinic(db); clinicId = d.clinicId; ids = d.ids;
     await say("Arjun Kamath", PAIN); await say("Arjun Kamath", "yes"); await say("Kavya Hegde", "yes"); await say("Nisha Prabhu", "yes");
     const id = (await theCase()).id;
@@ -317,7 +316,7 @@ describe.skipIf(!PG_URL)("making room: races on real Postgres", () => {
 
   it("20 rounds of approve against a walk-in taking the same time: never half a move, never an overlap", async () => {
     db = await backends[1][1]();
-    script = planner();
+    script = reads();
     let moved = 0, stopped = 0;
     for (let i = 0; i < 20; i++) {
       const d = await createFullClinic(db); clinicId = d.clinicId; ids = d.ids;

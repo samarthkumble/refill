@@ -4,7 +4,7 @@ import Story from "@/components/Story";
 const STEPS: [string, string, string][] = [
   ["Read the front desk's notes", "AI", "A note it cannot read protects that patient: they are not asked."],
   ["Search for ways to make room", "Code", "At most three people move, each with two hours' notice, inside clinic hours, with a dentist who does that treatment."],
-  ["Choose the kindest way and ask", "AI chooses", "Messages are fixed templates. It may not give up while a plan works, and other patients are never told what is wrong."],
+  ["Take the way that changes least, and ask", "Code", "Messages are fixed templates, and other patients are never told what is wrong. We let the AI choose first; on 40 test days it made no difference, so we took it out."],
   ["Understand the answers", "AI", "Only a clear yes counts. “Only after 6” becomes a rule for the next plan. Silence is a no."],
   ["Approve", "The dentist", "A person presses the button. Nothing reaches this step until everyone has said yes, the patient in pain included."],
   ["Move everybody", "Code", "One database transaction. If one time was taken meanwhile, nobody moves and it plans again."],
@@ -39,7 +39,7 @@ export default function Home() {
 
         <section className="sec">
           <h2>What the AI does, and what it may not do</h2>
-          <p>The AI reads and chooses. Code searches, checks every rule and makes the change. A person decides.</p>
+          <p>The AI reads: notes, answers and messages about pain. Code searches, checks every rule and makes the change. A person decides.</p>
           <table className="steps-t">
             <thead><tr><th>Step</th><th>Who does it</th><th>What holds it back</th></tr></thead>
             <tbody>{STEPS.map(([a, b, c]) => <tr key={a}><td>{a}</td><td>{b}</td><td>{c}</td></tr>)}</tbody>

@@ -42,3 +42,12 @@ The first four run the product's own code, from the first message to the databas
 A day is run once per version and the first result stands. A day is only run again if an AI call failed for good (rate limit or timeout), for any version alike.
 
 `npm run eval:room` scores the recorded results again without a key.
+
+## After the first run: what we changed, and how we check it (written before checking)
+
+The first run showed two things. The planner failed mark 5, so it is gone from the product. Its code is in the history up to commit `0d43f9f`.
+And on three of the four missed days the note reader was too careful: it read a routine ("takes the 5 pm train home every day") as "leave alone" instead of "only before 4:30".
+
+The new prompt (`notes-v2`) makes the reader write down the hours first and then give one of three verdicts. It was written after reading those failures, so the 72 notes and the 40 days are no longer unseen for it. Therefore:
+1. **36 fresh notes** (`notes-fresh.json`), 12 of each kind, written before the new prompt met any note and labelled again by an AI reader who had not seen the project. Pass marks: at least 10 of the 12 routines read with the right hours, and at most 1 of the 12 people to leave alone missed. The old prompt reads the same notes for comparison.
+2. **The 40 days again**, reported as a second run next to the first, never instead of it.

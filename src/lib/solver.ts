@@ -20,12 +20,12 @@ export type World = {
   now: Date; tz: string; open: string; close: string; days: string[]; // clinic-local dates we may use
   dentists: RoomDentist[]; bookings: Booking[]; holds: { dentistId: string; start: Date; end: Date }[];
 };
-export type Facts = { refused: string[]; avoid: string[]; limits: Record<string, Limit[]>; // keyed by booking id
+export type Facts = { refused: string[]; limits: Record<string, Limit[]>; // keyed by booking id
   need?: Limit[]; notAt?: string[] };                                                     // what the urgent patient told us
 export type Move = { bookingId: string; dentistId: string; start: Date; end: Date };
 export type Plan = { urgent: { dentistId: string; start: Date; end: Date }; moves: Move[]; cost: number };
 
-export const NO_FACTS = (): Facts => ({ refused: [], avoid: [], limits: {} });
+export const NO_FACTS = (): Facts => ({ refused: [], limits: {} });
 const GRID = 15, MIN = 60_000;
 
 const seen = new Map<string, ReturnType<typeof localSlow>>(); // the same few hundred grid times come up again and again
@@ -87,7 +87,7 @@ export function solve(w: World, need: Need, facts: Facts, o: { agreed?: Move[]; 
   const top = o.top ?? 4, maxMoves = o.maxMoves ?? MAX_MOVES;
   const byId = new Map(w.bookings.map((b) => [b.id, b]));
   const agreed = new Map((o.agreed ?? []).map((m) => [m.bookingId, m]));
-  const blocked = new Set([...facts.refused, ...facts.avoid]);
+  const blocked = new Set(facts.refused);
   const movable = (b: Booking) => !b.fixed && !b.leave && !blocked.has(b.id);
   const best = new Map<string, Plan>();
   const worst = () => (best.size < top * 3 ? Infinity : Math.max(...[...best.values()].map((p) => p.cost)));
@@ -172,7 +172,6 @@ export function check(w: World, need: Need, facts: Facts, p: Plan): string[] {
     if (b.fixed) bad.push(`${b.name} may not be moved: ${b.fixed}`);
     if (b.leave) bad.push(`${b.name} should be left alone: ${b.leave}`);
     if (facts.refused.includes(b.id)) bad.push(`${b.name} already said no`);
-    if (facts.avoid.includes(b.id)) bad.push(`${b.name} should not be asked`);
     if (m.end.getTime() - m.start.getTime() !== b.end.getTime() - b.start.getTime()) bad.push(`${b.name}'s treatment length changed`);
     if (!inHours(m.start, m.end)) bad.push(`${b.name} would be outside clinic hours at ${label(m.start)}`);
     if (m.start.getTime() < w.now.getTime() + Math.max(NOTICE_MIN, b.travelMin) * MIN) bad.push(`${b.name} would get too little notice`);

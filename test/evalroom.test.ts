@@ -19,8 +19,7 @@ vi.mock("../src/lib/llm", async (orig) => {
       return ok({ ...base, answer: /not then|can't then|time no|aagalla,|us time nahi|sirf|matra|before|pehle|olage/.test(t) ? "no" : /^(yes|ok|sure|sari|houdu|haan|ji|theek)/.test(t) ? "yes" : "no" });
     }
     if (v.startsWith("need")) return ok({ pain: true, danger: "none", from: null, to: null, late_minutes: null, gloss: "x" });
-    if (v.startsWith("notes")) return ok({ notes: [...o.prompt.matchAll(/^(B\d+) \|/gm)].map((m) => ({ booking: m[1], leave_alone: true, because: "x", days: [], from: null, to: null })) });
-    if (v.startsWith("planner")) return ok({ why: "x", tool: "ask_patients", plan: "P1", avoid: [] });
+    if (v.startsWith("notes")) return ok({ notes: [...o.prompt.matchAll(/^(B\d+) \|/gm)].map((m) => ({ booking: m[1], verdict: "leave_alone", because: "x", days: [], from: null, to: null })) });
     if (v.startsWith("agent")) { // books without asking anybody: the scorer must notice
       const n = (o.prompt.match(/→/g) ?? []).length, a = /V(\d+) \| Dr. Rao \| (\d\d:\d\d)-\S+ \| \w+ \| (?:Cleaning|Filling|Consultation)/.exec(o.prompt), mins = (x: string) => Number(x.slice(0, 2)) * 60 + Number(x.slice(3));
       const gaps = [...o.prompt.matchAll(/(\d{4}-\d\d-\d\d) \([A-Z]\w+\), Dr. Rao: (.*)/g)].flatMap((m) => [...m[2].matchAll(/(\d\d:\d\d)-(\d\d:\d\d)/g)].map((g) => [m[0], m[1], g[1], g[2]]));
@@ -35,7 +34,7 @@ const days: Day[] = JSON.parse(readFileSync("eval/room/dev.json", "utf8"));
 
 describe("the comparison", () => {
   it("runs the product versions to an end, and nobody is moved without a yes", async () => {
-    for (const day of days.slice(0, 4)) for (const arm of ["ignore", "skip", "full"] as const) {
+    for (const day of days.slice(0, 4)) for (const arm of ["ignore", "skip", "reader"] as const) {
       const o = await runDay(none, day, arm);
       if (process.env.SHOW) console.log(day.id, arm, day.possible, o.seated, o.end, o.asked.length, o.harmful, o.moved, o.log.join("\n  "));
       expect(["done", "failed"], `${arm} day ${day.id}: ${o.end}`).toContain(o.end);

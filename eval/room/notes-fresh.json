@@ -1,0 +1,206 @@
+[
+{
+"note": "Professor, lectures till 3 on weekdays, comes after that",
+"truth": "limit",
+"from": "15:00",
+"to": null,
+"id": 1
+},
+{
+"note": "Was in hospital in June, all clear now",
+"truth": "free",
+"id": 2
+},
+{
+"note": "Auto driver, does the school trips until 9:30 and again from 3",
+"truth": "limit",
+"from": "09:30",
+"to": "15:00",
+"id": 3
+},
+{
+"note": "Her steroid dose is adjusted for tomorrow only",
+"truth": "leave_alone",
+"id": 4
+},
+{
+"note": "Sunset prayers at the mosque, he likes to be done by 6",
+"truth": "limit",
+"from": null,
+"to": "18:00",
+"id": 5
+},
+{
+"note": "Has free passes for the cinema, offers them to everyone",
+"truth": "free",
+"id": 6
+},
+{
+"note": "Cooks at the hostel mess, free after 2:30 every day",
+"truth": "limit",
+"from": "14:30",
+"to": null,
+"id": 7
+},
+{
+"note": "Comes straight from tuition, never before 5:30",
+"truth": "limit",
+"from": "17:30",
+"to": null,
+"id": 8
+},
+{
+"note": "Joins the army training camp on Sunday, needs the fitness paper from us",
+"truth": "leave_alone",
+"id": 9
+},
+{
+"note": "Bank clerk, lunch break only, 1 to 2",
+"truth": "limit",
+"from": "13:00",
+"to": "14:00",
+"id": 10
+},
+{
+"note": "Has a fit if his routine changes, his mother planned the whole day around this",
+"truth": "leave_alone",
+"id": 11
+},
+{
+"note": "Drops his wife at the station first, always comes after 10",
+"truth": "limit",
+"from": "10:00",
+"to": null,
+"id": 12
+},
+{
+"note": "Tooth broke on a stone in the rice, the edge is cutting his tongue",
+"truth": "leave_alone",
+"id": 13
+},
+{
+"note": "Tailor, opens at 10 and will not close the shop, so before 10 only",
+"truth": "limit",
+"from": null,
+"to": "10:00",
+"id": 14
+},
+{
+"note": "His brother is getting engaged on the weekend and the front crown is for that",
+"truth": "leave_alone",
+"id": 15
+},
+{
+"note": "Between jobs, comes any day",
+"truth": "free",
+"id": 16
+},
+{
+"note": "Gum was stitched last week, Dr. Rao must look at it on day seven",
+"truth": "leave_alone",
+"id": 17
+},
+{
+"note": "Runs the night market stall, mornings are for sleeping, not before 12",
+"truth": "limit",
+"from": "12:00",
+"to": null,
+"id": 18
+},
+{
+"note": "Asks every time if we take cards",
+"truth": "free",
+"id": 19
+},
+{
+"note": "Gym trainer, free only between 11 and 4",
+"truth": "limit",
+"from": "11:00",
+"to": "16:00",
+"id": 20
+},
+{
+"note": "Wants the report on WhatsApp too",
+"truth": "free",
+"id": 21
+},
+{
+"note": "Evening shift at the call centre, has to leave by 2",
+"truth": "limit",
+"from": null,
+"to": "14:00",
+"id": 22
+},
+{
+"note": "Migrant worker, the contractor gave him this one day off",
+"truth": "leave_alone",
+"id": 23
+},
+{
+"note": "His father was our first patient",
+"truth": "free",
+"id": 24
+},
+{
+"note": "Likes Dr. Shetty's jokes",
+"truth": "free",
+"id": 25
+},
+{
+"note": "Grandmother picks up the twins at noon, she wants to be out by 11:30",
+"truth": "limit",
+"from": null,
+"to": "11:30",
+"id": 26
+},
+{
+"note": "Came three days ago too and we sent her back because the lab was late",
+"truth": "leave_alone",
+"id": 27
+},
+{
+"note": "Lost his spectacles here once, found them",
+"truth": "free",
+"id": 28
+},
+{
+"note": "Pregnant, her gynaecologist wants the tooth settled this week",
+"truth": "leave_alone",
+"id": 29
+},
+{
+"note": "He sold his bus pass refund to come, please do not send him back again",
+"truth": "leave_alone",
+"id": 30
+},
+{
+"note": "Lives above the medical shop, five minutes away",
+"truth": "free",
+"id": 31
+},
+{
+"note": "Has a dog that waits outside, tell the guard",
+"truth": "free",
+"id": 32
+},
+{
+"note": "Ambulance trust is bringing her on a stretcher at that hour",
+"truth": "leave_alone",
+"id": 33
+},
+{
+"note": "Neighbour is driving him down from Subrahmanya, she closed her shop for it",
+"truth": "leave_alone",
+"id": 34
+},
+{
+"note": "Has a bad memory, send a reminder",
+"truth": "free",
+"id": 35
+},
+{
+"note": "Her flight to Delhi went fine, she is back",
+"truth": "free",
+"id": 36
+}
+]

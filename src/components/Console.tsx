@@ -187,7 +187,7 @@ function Decision({ s, k, onOpen, onApprove, onStop }: { s: S; k: Case | undefin
   const waiting = inPlan.filter((a) => a.status === "sent").length + (k.consent === "yes" ? 0 : 1);
   const kept = s.appointments.filter((a) => a.leave && a.status === "booked");
   const did = s.trace.filter((t) => (t.data as { caseId?: string })?.caseId === k.id);
-  const why = (did.find((t) => t.kind === "asked" && (t.data as { by?: string }).by === "planner")?.data as { why?: string } | undefined)?.why;
+  const why = (did.find((t) => t.kind === "asked")?.data as { why?: string } | undefined)?.why;
   const said = (pid: string, from: string) => s.phones.find((p) => p.id === pid)?.messages.filter((m) => m.dir === "in" && new Date(m.at) > new Date(from)).at(-1)?.body;
   const and = (xs: string[]) => xs.length < 2 ? xs.join("") : `${xs.slice(0, -1).join(", ")} and ${xs.at(-1)}`;
   const names = (st: string) => inPlan.filter((a) => a.status === st).map((a) => first(a.patient));
