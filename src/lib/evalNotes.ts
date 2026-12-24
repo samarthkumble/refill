@@ -37,8 +37,8 @@ export function mixed(bank: NoteItem[]): Row[] {
 export const ofDay = (d: Day): Row[] => d.visits.filter((v) => v.note && v.code !== "rct" && v.code !== "extraction").sort((a, b) => a.start - b.start)
   .map((v) => ({ id: Number(v.key.slice(1)), note: v.note, visit: `${v.name}, ${NAME[v.code]}, Tue, 5 Jan ${clock(v.start)}` }));
 
-export async function readRows(db: Db, rows: Row[], which: "old" | "new"): Promise<{ preds: NotePred[]; failed: number }> {
-  const preds: NotePred[] = []; let failed = 0;
+export async function readRows(db: Db, rows: Row[], which: "old" | "new"): Promise<{ preds: NotePred[]; failed: number; odd: string[] }> {
+  const preds: NotePred[] = [], odd: string[] = []; let failed = 0;
   for (let i = 0; i < rows.length; i += 18) {
     const part = rows.slice(i, i + 18), notes = part.map((n, j) => ({ key: `B${j + 1}`, visit: n.visit, note: n.note }));
     const got = new Map<string, Omit<NotePred, "id">>();
@@ -55,9 +55,9 @@ export async function readRows(db: Db, rows: Row[], which: "old" | "new"): Promi
     };
     let r = await once();
     for (let k = 0; k < 3 && !r.ok; k++) { await new Promise((s) => setTimeout(s, 8000)); r = await once(); }
-    if (!r.ok) failed++;
+    if (!r.ok) failed++; else if (got.size !== part.length || part.some((_, j) => !got.has(`B${j + 1}`))) odd.push(JSON.stringify(r.value.notes.map((n) => n.booking)).slice(0, 400));
     part.forEach((n, j) => preds.push({ id: n.id, ...(got.get(`B${j + 1}`) ?? { got: "missing" as const, from: null, to: null }) }));
     if (!(r.ok && r.cached)) await new Promise((s) => setTimeout(s, 3000));
   }
-  return { preds, failed };
+  return { preds, failed, odd };
 }
