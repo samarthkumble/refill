@@ -2,7 +2,9 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
 import type { Db } from "../src/lib/db";
 import type { Day } from "../src/lib/evalDays";
-import { runDay } from "../src/lib/evalRoom";
+import { pace, runDay } from "../src/lib/evalRoom";
+
+pace.ms = 0; // the pause between AI calls is for the real service only
 
 /** The comparison's own plumbing, with a crude fake model: does every version finish, and are consent and double booking counted right? */
 vi.mock("../src/lib/llm", async (orig) => {
