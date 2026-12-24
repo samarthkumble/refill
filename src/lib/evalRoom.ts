@@ -32,6 +32,9 @@ function calendar() {
   return { today, date, off, dayName };
 }
 
+let last = 0; // one call every few seconds per lane keeps inside the free tier's requests per minute
+export const pace = { ms: 4200 };
+
 /** Every AI call waits and tries again when the service is busy, for every version alike, so nobody loses a day to a rate limit. */
 function patient(shared: Db, o: Outcome, own: Db) {
   const cacheOnly: Db = { q: (t, p) => (/llm_cache/.test(t) ? shared.q(t, p) : own.q(t, p)), tx: (f) => own.tx(f) }; // the circuit breaker stays private to the test
@@ -39,9 +42,12 @@ function patient(shared: Db, o: Outcome, own: Db) {
     let r: ModelResult<T> = { ok: false, error: "not called", ms: 0, attempts: 0 };
     for (let i = 0; i < 6; i++) {
       await own.q("delete from breakers");
+      const wait = last + pace.ms - Date.now(); if (wait > 0) await new Promise((s) => setTimeout(s, wait));
       r = await callModel({ ...c, db: cacheOnly });
+      if (!r.ok || !r.cached) last = Date.now();
       if (r.ok) break;
-      await new Promise((s) => setTimeout(s, 4000 * (i + 1)));
+      console.warn(`evalroom AI call failed: ${r.error}`);
+      await new Promise((s) => setTimeout(s, 6000 * (i + 1)));
     }
     o.aiCalls++; o.aiMs += r.ms; if (!r.ok) o.aiFails++;
     return r;

@@ -3,7 +3,8 @@ import { join } from "node:path";
 import { after } from "next/server";
 import { db } from "@/lib/db";
 import type { Day } from "@/lib/evalDays";
-import { ARMS, runDay, type Arm, type Outcome } from "@/lib/evalRoom";
+import { ARMS, pace, runDay, type Arm, type Outcome } from "@/lib/evalRoom";
+import { MODEL } from "@/lib/llm";
 import { handle } from "../../_util";
 
 export const dynamic = "force-dynamic";
@@ -26,6 +27,11 @@ export const GET = handle(async (req: Request) => {
     const rows = (await d.q<{ output: Outcome }>("select output from llm_cache where key like $1", [`${pre}%`])).map((r) => r.output);
     return Object.fromEntries(ARMS.map((a) => { const x = rows.filter((r) => r.arm === a); return [a, { days: x.length, seated: x.filter((r) => r.seated).length, harmful: x.reduce((n, r) => n + r.harmful.length, 0), asked: x.reduce((n, r) => n + r.asked.length, 0), aiCalls: x.reduce((n, r) => n + r.aiCalls, 0), aiFails: x.reduce((n, r) => n + r.aiFails, 0), noConsent: x.reduce((n, r) => n + r.noConsent.length, 0) }]; }));
   }
+  if (u.searchParams.get("probe")) { // one bare call: what exactly does the AI service answer right now?
+    const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent`, { method: "POST", headers: { "content-type": "application/json", "x-goog-api-key": process.env.GOOGLE_GENERATIVE_AI_API_KEY ?? "" }, body: JSON.stringify({ contents: [{ parts: [{ text: "Say ok" }] }] }) });
+    const j = await r.json(); return { status: r.status, message: j.error?.message ?? "fine", details: j.error?.details?.filter((x: { violations?: unknown }) => x.violations) };
+  }
+  if (u.searchParams.get("pace")) pace.ms = Number(u.searchParams.get("pace"));
   const days: Day[] = JSON.parse(readFileSync(join(process.cwd(), "eval", "room", `${set}.json`), "utf8"));
   const from = Number(u.searchParams.get("from") ?? 1), to = Number(u.searchParams.get("to") ?? days.length);
   const todo: [Arm, Day][] = arms.flatMap((a) => days.filter((x) => x.id >= from && x.id <= to && !have.has(key(pre, a, x.id))).map((x): [Arm, Day] => [a, x]));
