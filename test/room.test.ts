@@ -4,7 +4,7 @@ import { applySchema, pgliteDb, postgresDb, type Db } from "../src/lib/db";
 import { createFullClinic } from "../src/lib/demo";
 import { cancelAppointment, drain, receive } from "../src/lib/workflow";
 import { approveCase, askAnyway, declineCase, deskSays } from "../src/lib/room";
-import { dangerIn, needRules } from "../src/lib/reader";
+import { dangerIn, needRules, readReplyRules } from "../src/lib/reader";
 import { clinicState } from "../src/lib/state";
 
 /**
@@ -149,6 +149,13 @@ describe.each(backends)("making room on %s", (_n, open) => {
     expect(dangerIn("the blood is not stopping")).toBe("bleeding");
     expect(dangerIn("there is no swelling in my neck")).toBe("none");
     expect(dangerIn("swelling is going down to my neck")).toBe("spreading_swelling");
+  });
+
+  it("without the model, a plain 'only after 5' is still understood, and nothing fuzzier is", () => {
+    const f = (t: string) => { const r = readReplyRules(t); return `${r.answer} ${r.from ?? "-"} ${r.to ?? "-"}`; };
+    expect(["I can only come after 5", "ok but only after 6", "after 6 pm", "can I come after 5:30 instead?", "only before 11", "Can come after 12"].map(f))
+      .toEqual(["conditional 17:00 -", "conditional 18:00 -", "conditional 18:00 -", "conditional 17:30 -", "conditional - 11:00", "conditional 12:00 -"]);
+    for (const t of ["not after 5", "yes, but I leave after 5", "after 5 days", "ok but only tomorrow itself, after 6", "after 25", "after 5 or maybe 6"]) expect(f(t)).toBe("other - -");
   });
 
   it("'only at certain times' without a time the code can use protects the patient", async () => {

@@ -47,11 +47,25 @@ export async function readReply(db: Db, o: { text: string; asked: string; curren
   });
 }
 
-/** When the model is down: only a bare yes or no counts, everything else goes to a person. */
+/** The one condition plain code can read safely, because the whole message is nothing else: "I can only come after 5". It is never a yes. */
+function onlyTime(s: string): { from: string | null; to: string | null } | null {
+  const m = /^(?:(?:ok|yes|no|sorry)[, ]+)?(?:but )?(?:can i come |i can come |i can only come |can only come |can come |i can |come )?(?:only )?(after|before) (\d{1,2})(?::([0-5]\d))? ?(am|pm)?(?: only| please| instead)?\??$/.exec(s);
+  if (!m) return null;
+  let h = Number(m[2]);
+  if (h < 1 || h > 20) return null;
+  if (m[4] === "pm" ? h < 12 : !m[4] && h < 9) h += 12; // the clinic is open 9 to 8, so "after 5" is 17:00
+  if (h < 9 || h > 20) return null;
+  const t = `${String(h).padStart(2, "0")}:${m[3] ?? "00"}`;
+  return m[1] === "after" ? { from: t, to: null } : { from: null, to: t };
+}
+
+/** When the model is down: only a bare yes or no counts, or a plain "only after 5". Everything else goes to a person. */
 export function readReplyRules(text: string): MoveReply {
   const s = text.trim().toLowerCase().replace(/[.!,👍🙏\s]+$/gu, "").replace(/\s+/g, " ");
   const yes = ["yes", "ok", "okay", "sure", "yes please", "haan", "theek hai", "houdu", "sari", "sí", "si", "oui", "ja", "ಹೌದು", "ಸರಿ", "हाँ", "ठीक है", "yes ok", "ok yes"];
   const no = ["no", "no thanks", "nahi", "beda", "illa", "non", "nein", "ಬೇಡ", "ಇಲ್ಲ", "नहीं", "no sorry", "sorry no"];
+  const time = onlyTime(s);
+  if (time) return { answer: "conditional", ...time, days: [], unmet: false, danger: dangerIn(text), confidence: 0.9, gloss: "names a time" };
   const answer = yes.includes(s) ? "yes" : no.includes(s) ? "no" : "other";
   return { answer, from: null, to: null, days: [], unmet: false, danger: dangerIn(text), confidence: answer === "other" ? 0.2 : 0.9, gloss: answer === "other" ? "not a plain yes or no" : answer };
 }
