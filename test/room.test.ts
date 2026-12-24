@@ -5,6 +5,7 @@ import { createFullClinic } from "../src/lib/demo";
 import { cancelAppointment, drain, receive } from "../src/lib/workflow";
 import { approveCase, declineCase } from "../src/lib/room";
 import { dangerIn, needRules } from "../src/lib/reader";
+import { clinicState } from "../src/lib/state";
 
 /**
  * The model is replaced by a script here, so these tests check the machinery around it: consent, atomic moves,
@@ -311,6 +312,10 @@ describe.each(backends)("making room on %s", (_n, open) => {
     if (s.status === "asking") {
       const notes = await db.q<{ note: string }>("select note from appointments where id = any($1::uuid[])", [s.plan.moves.map((m) => m.bookingId)]);
       expect(notes.every((n) => n.note === "")).toBe(true);
+      // and the clinic's screen says so: everybody with a note is shown as left alone, with the reason
+      const seen = (await clinicState(db, clinicId)).appointments.filter((x) => x.note);
+      expect(seen.length).toBeGreaterThan(3);
+      expect(seen.every((x) => x.leave === "the AI could not read the note")).toBe(true);
     }
   });
 

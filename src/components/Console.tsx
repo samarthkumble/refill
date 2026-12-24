@@ -208,7 +208,9 @@ function Decision({ s, k, onOpen, onApprove, onStop }: { s: S; k: Case | undefin
     <section className={`decide d-${k.status}`} aria-live="polite">
       <h1>{head}</h1>
       <p className="lead">{sub}</p>
-      {k.status === "asking" && kept.length > 0 && <p className="lead left"><Lock />The AI read the front desk&apos;s notes and left {kept.length} {kept.length === 1 ? "person" : "people"} alone. {first(kept[0].patient)}, for example: {kept[0].leave}.</p>}
+      {k.status === "asking" && kept.length > 0 && <p className="lead left"><Lock />{kept.some((a) => !a.noteRead)
+        ? <>The AI could not read the front desk&apos;s notes, so {kept.length === 1 ? "the one person" : `all ${kept.length} people`} with a note {kept.length === 1 ? "is" : "are"} left alone.</>
+        : <>The AI read the front desk&apos;s notes and left {kept.length} {kept.length === 1 ? "person" : "people"} alone. {first(kept[0].patient)}, for example: {kept[0].leave}.</>}</p>}
       {k.status === "approval" && <dl className="facts"><div><dt>{n} wrote</dt><dd>{k.words}</dd></div>{listed && <div><dt>On the waitlist</dt><dd>{listed}</dd></div>}</dl>}
       {k.status === "approval" && <>
         <div className="act">

@@ -22,7 +22,8 @@ export async function clinicState(db: Db, clinicId: string) {
     db.q<{ id: string; name: string }>("select id, name from dentists where clinic_id = $1 order by name desc", [clinicId]),
     db.q<Appt>(`select a.id, a.dentist_id as "dentistId", p.name as patient, p.id as "patientId", pr.name as proc, pr.code,
                  lower(a.during) as start, upper(a.during) as "end", a.status, a.source, a.note, a.moved_at is not null as moved, a.urgent,
-                 case when (a.note_read->>'leave')::boolean then a.note_read->>'because' end as leave, a.note_read is not null as "noteRead"
+                 case when (a.note_read->>'leave')::boolean then a.note_read->>'because'
+                      when a.note <> '' and a.note_read is null and exists (select 1 from cases k where k.clinic_id = a.clinic_id and k.status in ('asking', 'approval', 'done')) then 'the AI could not read the note' end as leave, a.note_read is not null as "noteRead"
           from appointments a join patients p on p.id = a.patient_id join procedures pr on pr.code = a.procedure_code
           where a.clinic_id = $1 and a.during && tstzrange($2::timestamptz, $3::timestamptz) order by lower(a.during)`,
       [clinicId, dayStart.toISOString(), dayEnd.toISOString()]),

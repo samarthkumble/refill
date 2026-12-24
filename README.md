@@ -13,7 +13,7 @@ Refill is an AI assistant for the front desk of a small dental clinic. When some
 ## Try it in two minutes
 
 1. Press **Try it on a full clinic**. The dark bar always says who you are right now.
-2. **You are Arjun.** Send his message. The AI reads the front desk's notes, leaves five people alone (Mohan flies back to Dubai that night) and asks others.
+2. **You are Arjun.** Send his message. The AI reads the front desk's notes, leaves some people alone (Mohan flies back to Dubai that night) and asks others.
 3. **Answer as the people who were asked.** Type anything you like. Try *ok but only tomorrow itself, after 6*: the plan no longer works, so it makes a new one.
 4. **You are Dr. Rao.** Say yes, and everyone moves at the same moment. Say no, and nobody does.
 5. Under **More of the clinic**, make 90% of the AI calls fail and start again. Notes nobody could read protect their patients, and only a plain yes counts.
