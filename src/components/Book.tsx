@@ -75,6 +75,7 @@ export default function Book({ s, k, names = false, before = false, onFree }: { 
         {hours.map((h) => <div key={h} className="rule" style={{ top: px(h - OPEN) }}><span>{h % 720 === 0 ? 12 : (h / 60) % 12}{h >= 720 ? " pm" : " am"}</span></div>)}
         <div className="strips">
           {plan && <div className="gap-mark" style={{ ["--c" as string]: col.get(plan.dentistId!) ?? 0, ...box(plan.start!, plan.end!) }}><span>{first(plan.patient)}, {t12(plan.start!, tz)}</span></div>}
+          {!before && s.kept.filter((x) => !(k?.status === "done" && k.start === x.start && k.dentistId === x.dentistId)).map((x) => <div key={`e-${x.dentistId}${x.start}`} className={`saved ${k && k.start === x.start && k.dentistId === x.dentistId ? "on" : ""}`} style={{ ["--c" as string]: col.get(x.dentistId) ?? 0, ...box(x.start, x.end) }}><span>For emergencies</span></div>)}
           {targets.map((a) => <div key={`t-${a.id}`} className={`target ${a.status}`} style={{ ["--c" as string]: col.get(a.dentistId) ?? 0, ...box(a.start, a.end) }}><span>{first(a.patient)} would come here</span></div>)}
           {strips.map((x) => {
             const size = x.to - x.from < 25 ? "one" : "";

@@ -12,7 +12,7 @@ export type TemplateName =
   | "handoff" | "confirmed" | "unknown_offer"
   // making room for someone in pain
   | "move_ask" | "move_wait" | "move_why" | "move_done" | "move_keep" | "move_noted"
-  | "urgent_ask" | "urgent_free" | "urgent_wait" | "urgent_night" | "urgent_booked" | "urgent_no" | "emergency";
+  | "urgent_ask" | "urgent_free" | "urgent_slot" | "urgent_wait" | "urgent_night" | "urgent_booked" | "urgent_no" | "emergency";
 
 type T = Record<TemplateName, string>;
 
@@ -39,6 +39,7 @@ const en: T = {
   move_noted: "Understood, {name}. We will look for a time that fits. Your {oldDay} {oldTime} visit stays as it is for now.",
   urgent_ask: "Sorry you are in pain, {name}. We are fully booked, so we are asking other patients to move. Would {day}, {time} with {dentist} suit you? Reply YES, or tell us what would. We will confirm once everyone agrees.",
   urgent_free: "Sorry you are in pain, {name}. There is a free time: {day}, {time} with {dentist}. Reply YES if it suits you, or tell us what would. The clinic will then confirm.",
+  urgent_slot: "Sorry you are in pain, {name}. The clinic keeps a short time for emergencies: {day}, {time} with {dentist}, to ease the pain. Reply YES if it suits you, or tell us what would. Any longer treatment gets its own visit.",
   urgent_wait: "Thank you, {name}. {day}, {time} is not confirmed yet. We will message you as soon as it is.",
   urgent_night: "Sorry you are in pain, {name}. We are fully booked, and it is too late to message other patients now. We will ask them at {time}. If it gets worse, please go to a hospital.",
   urgent_booked: "We made room for you, {name}: {proc} on {day} at {time} with {dentist}.",
@@ -69,6 +70,7 @@ const kn: T = {
   move_noted: "ಸರಿ {name}. ನಿಮಗೆ ಹೊಂದುವ ಸಮಯ ಹುಡುಕುತ್ತೇವೆ. ಸದ್ಯಕ್ಕೆ ನಿಮ್ಮ {oldDay} {oldTime}ರ ಸಮಯ ಹಾಗೆಯೇ ಇರುತ್ತದೆ.",
   urgent_ask: "ನಿಮಗೆ ನೋವಾಗುತ್ತಿರುವುದಕ್ಕೆ ವಿಷಾದ {name}. ಎಲ್ಲಾ ಸಮಯ ಬುಕ್ ಆಗಿದೆ, ಆದ್ದರಿಂದ ಬೇರೆಯವರು ಸಮಯ ಬದಲಾಯಿಸಬಹುದೇ ಎಂದು ಕೇಳುತ್ತಿದ್ದೇವೆ. {day}, {time}ಕ್ಕೆ {dentist} ಅವರ ಜೊತೆ ನಿಮಗೆ ಆಗುತ್ತದೆಯೇ? ಆಗುವುದಾದರೆ YES, ಇಲ್ಲದಿದ್ದರೆ ಯಾವ ಸಮಯ ಆಗುತ್ತದೆ ಎಂದು ತಿಳಿಸಿ. ಎಲ್ಲರೂ ಒಪ್ಪಿದ ಮೇಲೆ ಖಚಿತಪಡಿಸುತ್ತೇವೆ.",
   urgent_free: "ನಿಮಗೆ ನೋವಾಗುತ್ತಿರುವುದಕ್ಕೆ ವಿಷಾದ {name}. ಒಂದು ಸಮಯ ಖಾಲಿ ಇದೆ: {day}, {time}, {dentist} ಅವರ ಜೊತೆ. ಆಗುವುದಾದರೆ YES, ಇಲ್ಲದಿದ್ದರೆ ಯಾವ ಸಮಯ ಆಗುತ್ತದೆ ಎಂದು ತಿಳಿಸಿ. ಕ್ಲಿನಿಕ್ ಖಚಿತಪಡಿಸುತ್ತದೆ.",
+  urgent_slot: "ನಿಮಗೆ ನೋವಾಗುತ್ತಿರುವುದಕ್ಕೆ ವಿಷಾದ {name}. ತುರ್ತು ರೋಗಿಗಳಿಗಾಗಿ ಕ್ಲಿನಿಕ್ ಸ್ವಲ್ಪ ಸಮಯ ಇಟ್ಟಿದೆ: {day}, {time}, {dentist} ಅವರ ಜೊತೆ, ನೋವು ಕಡಿಮೆ ಮಾಡಲು. ಆಗುವುದಾದರೆ YES, ಇಲ್ಲದಿದ್ದರೆ ಯಾವ ಸಮಯ ಆಗುತ್ತದೆ ಎಂದು ತಿಳಿಸಿ. ದೀರ್ಘ ಚಿಕಿತ್ಸೆಗೆ ಬೇರೆ ಸಮಯ ಕೊಡುತ್ತೇವೆ.",
   urgent_wait: "ಧನ್ಯವಾದ {name}. {day}, {time} ಇನ್ನೂ ಖಚಿತವಾಗಿಲ್ಲ. ಖಚಿತವಾದ ತಕ್ಷಣ ಮೆಸೇಜ್ ಮಾಡುತ್ತೇವೆ.",
   urgent_night: "ನಿಮಗೆ ನೋವಾಗುತ್ತಿರುವುದಕ್ಕೆ ವಿಷಾದ {name}. ಎಲ್ಲಾ ಸಮಯ ಬುಕ್ ಆಗಿದೆ, ಈಗ ಬೇರೆಯವರಿಗೆ ಮೆಸೇಜ್ ಮಾಡಲು ತಡವಾಗಿದೆ. {time}ಕ್ಕೆ ಕೇಳುತ್ತೇವೆ. ನೋವು ಹೆಚ್ಚಾದರೆ ದಯವಿಟ್ಟು ಆಸ್ಪತ್ರೆಗೆ ಹೋಗಿ.",
   urgent_booked: "{name}, ನಿಮಗಾಗಿ ಸಮಯ ಮಾಡಿದ್ದೇವೆ: {day}, {time}ಕ್ಕೆ {dentist} ಅವರ ಜೊತೆ {proc}.",
@@ -99,6 +101,7 @@ const hi: T = {
   move_noted: "समझ गए {name}। हम आपके लिए ठीक समय ढूँढेंगे। अभी आपकी {oldDay} {oldTime} वाली बुकिंग वैसी ही है।",
   urgent_ask: "आपको दर्द है, यह जानकर दुख हुआ {name}। अभी सारे समय भरे हैं, इसलिए हम दूसरे मरीज़ों से समय बदलने को पूछ रहे हैं। क्या {day}, {time} पर {dentist} के साथ आपको ठीक रहेगा? ठीक हो तो YES लिखें, नहीं तो बताएँ कि कौन सा समय ठीक रहेगा। सबके मानने पर हम पुष्टि करेंगे।",
   urgent_free: "आपको दर्द है, यह जानकर दुख हुआ {name}। एक समय खाली है: {day}, {time}, {dentist} के साथ। ठीक हो तो YES लिखें, नहीं तो बताएँ कि कौन सा समय ठीक रहेगा। फिर क्लिनिक पुष्टि करेगा।",
+  urgent_slot: "आपको दर्द है, यह जानकर दुख हुआ {name}। क्लिनिक इमरजेंसी के लिए थोड़ा समय खाली रखता है: {day}, {time}, {dentist} के साथ, दर्द कम करने के लिए। ठीक हो तो YES लिखें, नहीं तो बताएँ कि कौन सा समय ठीक रहेगा। लंबे इलाज के लिए अलग समय मिलेगा।",
   urgent_wait: "धन्यवाद {name}। {day}, {time} अभी पक्का नहीं है। पक्का होते ही हम मैसेज करेंगे।",
   urgent_night: "आपको दर्द है, यह जानकर दुख हुआ {name}। अभी सारे समय भरे हैं और दूसरे मरीज़ों को मैसेज करने के लिए देर हो चुकी है। हम {time} पर पूछेंगे। दर्द बढ़े तो कृपया अस्पताल जाएँ।",
   urgent_booked: "{name}, आपके लिए समय मिल गया: {day} को {time} पर {dentist} के साथ {proc}।",
@@ -130,6 +133,7 @@ const es: T = {
   move_noted: "Entendido, {name}. Buscaremos una hora que le venga bien. Su cita del {oldDay} a las {oldTime} sigue igual por ahora.",
   urgent_ask: "Sentimos que tenga dolor, {name}. Estamos completos, así que estamos pidiendo a otros pacientes que cambien. ¿Le vendría bien el {day} a las {time} con {dentist}? Responda SÍ o díganos qué le vendría bien. Se lo confirmaremos cuando todos acepten.",
   urgent_free: "Sentimos que tenga dolor, {name}. Hay una hora libre: {day} a las {time} con {dentist}. Responda SÍ si le va bien o díganos qué le vendría bien. La clínica se lo confirmará.",
+  urgent_slot: "Sentimos que tenga dolor, {name}. La clínica reserva un rato para urgencias: {day} a las {time} con {dentist}, para aliviar el dolor. Responda SÍ si le va bien o díganos qué le vendría bien. Un tratamiento más largo tendrá su propia cita.",
   urgent_wait: "Gracias, {name}. El {day} a las {time} todavía no está confirmado. Le escribiremos en cuanto lo esté.",
   urgent_night: "Sentimos que tenga dolor, {name}. Estamos completos y ya es tarde para escribir a otros pacientes. Les preguntaremos a las {time}. Si empeora, vaya a un hospital.",
   urgent_booked: "Le hemos hecho un hueco, {name}: {proc} el {day} a las {time} con {dentist}.",
@@ -160,6 +164,7 @@ const fr: T = {
   move_noted: "C'est noté, {name}. Nous cherchons une heure qui vous convienne. Votre rendez-vous du {oldDay} à {oldTime} ne change pas pour l'instant.",
   urgent_ask: "Désolé que vous souffriez, {name}. Nous sommes complets, nous demandons donc à d'autres patients de changer. Le {day} à {time} avec {dentist} vous irait-il ? Répondez OUI ou dites-nous ce qui vous conviendrait. Nous confirmons dès que tous acceptent.",
   urgent_free: "Désolé que vous souffriez, {name}. Un créneau est libre : {day} à {time} avec {dentist}. Répondez OUI s'il vous convient ou dites-nous ce qui vous irait. La clinique confirmera.",
+  urgent_slot: "Désolé que vous souffriez, {name}. La clinique garde un court créneau pour les urgences : {day} à {time} avec {dentist}, pour soulager la douleur. Répondez OUI s'il vous convient ou dites-nous ce qui vous irait. Un soin plus long aura son propre rendez-vous.",
   urgent_wait: "Merci {name}. Le {day} à {time} n'est pas encore confirmé. Nous vous écrivons dès que c'est fait.",
   urgent_night: "Désolé que vous souffriez, {name}. Nous sommes complets et il est trop tard pour écrire à d'autres patients. Nous leur demanderons à {time}. Si cela empire, allez à l'hôpital.",
   urgent_booked: "Nous vous avons trouvé une place, {name} : {proc} le {day} à {time} avec {dentist}.",
@@ -190,6 +195,7 @@ const de: T = {
   move_noted: "Verstanden, {name}. Wir suchen eine Zeit, die Ihnen passt. Ihr Termin am {oldDay} um {oldTime} bleibt vorerst bestehen.",
   urgent_ask: "Es tut uns leid, dass Sie Schmerzen haben, {name}. Wir sind voll belegt und fragen andere Patienten, ob sie verschieben. Würde {day} um {time} bei {dentist} passen? Antworten Sie JA oder schreiben Sie, was für Sie ginge. Wir bestätigen, sobald alle zustimmen.",
   urgent_free: "Es tut uns leid, dass Sie Schmerzen haben, {name}. Ein Termin ist frei: {day} um {time} bei {dentist}. Antworten Sie JA, wenn er passt, oder schreiben Sie, was für Sie ginge. Die Praxis bestätigt dann.",
+  urgent_slot: "Es tut uns leid, dass Sie Schmerzen haben, {name}. Die Praxis hält kurze Zeiten für Notfälle frei: {day} um {time} bei {dentist}, um die Schmerzen zu lindern. Antworten Sie JA, wenn es passt, oder schreiben Sie, was für Sie ginge. Eine längere Behandlung bekommt einen eigenen Termin.",
   urgent_wait: "Danke, {name}. {day} um {time} ist noch nicht bestätigt. Wir melden uns, sobald es so weit ist.",
   urgent_night: "Es tut uns leid, dass Sie Schmerzen haben, {name}. Wir sind voll belegt, und es ist zu spät, um andere Patienten anzuschreiben. Wir fragen sie um {time}. Wenn es schlimmer wird, gehen Sie bitte ins Krankenhaus.",
   urgent_booked: "Wir haben Platz für Sie gemacht, {name}: {proc} am {day} um {time} bei {dentist}.",

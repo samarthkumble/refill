@@ -106,7 +106,7 @@ const NotesSchema = z.object({ notes: z.array(z.object({
   because: z.string().describe("at most 7 words, plain, for the front desk"),
 })) });
 export type NoteAnswer = z.infer<typeof NotesSchema>["notes"][number];
-export type NoteRead = { leave: boolean; because: string; limits: Limit[] };
+export type NoteRead = { leave: boolean; because: string; limits: Limit[]; by?: "desk" }; // by desk: a person has corrected it, and that stands
 export const NOTES_VERSION = "notes-v3";
 export const NOTES_SYSTEM = `You read a dental receptionist's notes about tomorrow's patients. Someone needs urgent care, and the clinic may politely ask a few patients to move their visit to another time or day this week.
 For each note first write down the times or dates it states, then give a verdict:

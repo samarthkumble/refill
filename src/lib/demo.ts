@@ -120,7 +120,7 @@ const SHETTY: Row[] = [
  * The clinic a visitor opens: tomorrow is full, Arjun's tooth hurts, and making room means asking the right people.
  * The later days have free time. All names and stories are made up.
  */
-export async function createFullClinic(db: Db, opts: { ttlSec?: number; now?: Date } = {}) {
+export async function createFullClinic(db: Db, opts: { ttlSec?: number; now?: Date; emergency?: boolean } = {}) {
   const now = opts.now ?? new Date();
   const tz = "Asia/Kolkata";
   return db.tx(async (t) => {
@@ -147,13 +147,14 @@ export async function createFullClinic(db: Db, opts: { ttlSec?: number; now?: Da
     };
     await t.q("update clinics set closed_on = array[$2::date] where id = $1", [c.id, today]); // the story starts on a holiday evening
     await patient("Arjun Kamath", { travel: 30 }); // first phone the visitor sees
-    for (const [h, n, code, note] of RAO) await book(rao, n, code, day(1), h, note);
+    if (opts.emergency) await t.q("insert into emergency_slots (clinic_id, dentist_id, at) values ($1, $2, '10:00')", [c.id, rao]); // the same day in a clinic that keeps a slot for pain
+    for (const [h, n, code, note] of RAO) if (!opts.emergency || h !== "10:00") await book(rao, n, code, day(1), h, note);
     for (const [h, n, code, note] of SHETTY) await book(shetty, n, code, day(1), h, note);
     // the next days are busy but not full
     const later: [number, string, string, string, string][] = [
       [2, rao, "Bharath Kulal", "rct", "09:00"], [2, rao, "Chitra Mallya", "filling", "11:00"], [2, rao, "Eshwar Gowda", "rct", "13:00"], [2, rao, "Fiona Lobo", "crown_fit", "16:00"], [2, rao, "Girish Kotian", "rct", "18:00"],
       [2, shetty, "Hema Suvarna", "cleaning", "10:00"], [2, shetty, "Ismail Beary", "filling", "13:00"], [2, shetty, "Jyothi Karkera", "extraction", "17:00"],
-      [3, rao, "Kiran Mendon", "rct", "10:00"], [3, rao, "Lokesh Amin", "filling", "15:00"], [3, shetty, "Meghana Bangera", "cleaning", "09:30"], [3, shetty, "Naveen Shetty", "filling", "18:00"],
+      [3, rao, "Kiran Mendon", "rct", opts.emergency ? "10:30" : "10:00"], [3, rao, "Lokesh Amin", "filling", "15:00"], [3, shetty, "Meghana Bangera", "cleaning", "09:30"], [3, shetty, "Naveen Shetty", "filling", "18:00"],
     ];
     for (const [d, den, n, code, h] of later) await book(den, n, code, day(d), h);
 

@@ -2,7 +2,7 @@ import type { Db } from "./db";
 import { must } from "./db";
 import { dangerIn, needRules, readNeed, readNotes, readReply, readReplyRules, type MoveReply, type NoteAnswer, type NoteRead } from "./reader";
 import { enqueue } from "./queue";
-import { check, MAX_MOVES, solve, type Booking, type Facts, type Limit, type Move, type Need, type Plan, type World } from "./solver";
+import { check, EMERGENCY, MAX_MOVES, solve, suits, type Booking, type Facts, type Limit, type Move, type Need, type Plan, type World } from "./solver";
 import { addMin, at, fmtDay, fmtTime, local } from "./time";
 import { dentistName, getClinic, getPatient, inQuietHours, openSlot, proc, send, trace, when, type Clinic, type Patient } from "./workflow";
 
@@ -52,7 +52,7 @@ export async function loadWorld(db: Db, c: Clinic, caseId: string | null, now = 
   const days = Array.from({ length: HORIZON_DAYS + 7 }, (_, i) => local(addMin(at(today, "12:00", c.tz), i * 1440), c.tz).date)
     .filter((d) => at(d, CLOSE, c.tz) > now && !closed.has(d)).slice(0, HORIZON_DAYS);
   const end = at(days[days.length - 1], CLOSE, c.tz);
-  const [dentists, rows, holds] = await Promise.all([
+  const [dentists, rows, holds, slots] = await Promise.all([
     db.q<{ id: string; name: string; does: string[] | null }>("select id, name, does from dentists where clinic_id = $1 order by name", [c.id]),
     db.q<{ id: string; patient_id: string; name: string; dentist_id: string; code: string; proc: string; start: Date; end: Date; note: string; note_read: NoteRead | null; told: Limit[]; travel_min: number; moved: boolean; urgent: boolean; elsewhere: boolean; refused: boolean }>(
       `select a.id, a.patient_id, p.name, a.dentist_id, a.procedure_code as code, pr.name as proc, lower(a.during) as start, upper(a.during) as "end", a.note, a.note_read, a.told, a.urgent, p.travel_min,
@@ -65,7 +65,10 @@ export async function loadWorld(db: Db, c: Clinic, caseId: string | null, now = 
     db.q<{ dentist_id: string; start: Date; end: Date }>(
       `select k.dentist_id, lower(k.during) as start, upper(k.during) as "end" from asks k join cases s on s.id = k.case_id
        where s.clinic_id = $1 and k.status in ('sent', 'agreed') and k.case_id is distinct from $2::uuid`, [c.id, caseId]),
+    db.q<{ dentist_id: string; at: string; minutes: number }>("select dentist_id, at, minutes from emergency_slots where clinic_id = $1 order by at, dentist_id", [c.id]),
   ]);
+  const kept = days.flatMap((d) => slots.map((x) => { const start = at(d, x.at, c.tz); return { dentistId: x.dentist_id, start, end: addMin(start, x.minutes) }; }))
+    .filter((k) => k.start > now && !rows.some((r) => r.dentist_id === k.dentistId && r.start < k.end && k.start < r.end));
   return {
     now, tz: c.tz, open: OPEN, close: CLOSE, days, dentists,
     bookings: rows.map((r): Booking => ({
@@ -74,19 +77,32 @@ export async function loadWorld(db: Db, c: Clinic, caseId: string | null, now = 
       fixed: NEVER_MOVE[r.code] ?? (r.urgent ? "room was just made for them" : r.refused ? "already said no to moving this visit" : r.moved ? "already moved once for someone else" : r.elsewhere ? "is being asked for another patient"
         : r.start.getTime() < now.getTime() + (r.travel_min + 60) * 60_000 ? "starts too soon to change" : null),
     })),
-    holds: holds.map((h) => ({ dentistId: h.dentist_id, start: h.start, end: h.end })),
+    holds: holds.map((h) => ({ dentistId: h.dentist_id, start: h.start, end: h.end })), kept,
   };
 }
 
-async function needOf(db: Db, s: Case, now: Date): Promise<Need> {
-  const pr = await proc(db, s.procedure_code), p = await getPatient(db, s.patient_id);
+async function needOf(db: Db, s: Case, now: Date, code = s.procedure_code): Promise<Need> {
+  const pr = await proc(db, code), p = await getPatient(db, s.patient_id);
   const [w] = s.waitlist_id ? await db.q<{ windows: Need["windows"] }>("select windows from waitlist where id = $1", [s.waitlist_id]) : [];
   return {
-    patientId: s.patient_id, code: pr.code, minutes: pr.minutes, dentistId: s.dentist_id, earliest: addMin(now, Math.max(30, p.travel_min)), latest: s.latest,
+    patientId: s.patient_id, code: pr.code, minutes: pr.minutes, dentistId: code === EMERGENCY ? null : s.dentist_id, // whoever keeps the slot eases the pain
+    earliest: addMin(now, Math.max(30, p.travel_min)), latest: s.latest,
     limits: s.facts.need, windows: w?.windows, notAt: s.facts.notAt?.map((x) => new Date(x).getTime()),
     prefer: s.consent !== "none" && s.consent_start && s.consent_dentist ? { dentistId: s.consent_dentist, start: s.consent_start } : null,
   };
 }
+
+/** A time the clinic keeps for emergencies, if one is free, suits the patient and is not on offer to someone else in pain. */
+async function emergencySlot(db: Db, s: Case, w: World, need: Need) {
+  if (!w.kept?.length) return null;
+  const offered = await db.q<{ d: string; start: Date }>(`select consent_dentist as d, consent_start as start from cases where clinic_id = $1 and id <> $2 and status in ${LIVE} and consent <> 'none'`, [s.clinic_id, s.id]);
+  return w.kept.filter((k) => k.start >= need.earliest && k.end <= need.latest && suits(need, k.start, k.end, w.tz)
+    && !offered.some((o) => o.d === k.dentistId && o.start.getTime() === k.start.getTime()) && !w.bookings.some((b) => b.patientId === need.patientId && b.start < k.end && k.start < b.end))
+    .sort((a, b) => a.start.getTime() - b.start.getTime())[0] ?? null;
+}
+/** What the patient came for, whatever short visit they are offered first. */
+const treatment = async (db: Db, s: Case) => s.procedure_code !== EMERGENCY ? s.procedure_code
+  : s.waitlist_id ? (await db.q<{ c: string }>("select procedure_code as c from waitlist where id = $1", [s.waitlist_id]))[0]?.c ?? "consult" : "consult";
 
 // ---------------------------------------------------------------- starting and waking a case
 
@@ -165,7 +181,19 @@ export async function think(db: Db, caseId: string) {
   if (s.latest <= addMin(now, 30)) return giveUp(db, s, "the time ran out");
   if (s.rounds >= MAX_ROUNDS || new Set(asks.map((a) => a.patient_id)).size >= MAX_ASKED) return giveUp(db, s, "enough people have been asked");
 
-  const w = await loadWorld(db, c, s.id, now), need = await needOf(db, s, now);
+  const w = await loadWorld(db, c, s.id, now);
+  // First the times the clinic keeps for emergencies: then nobody has to be asked, and no note has to be read.
+  const urgentNeed = await needOf(db, s, now, EMERGENCY), slot = await emergencySlot(db, s, w, urgentNeed);
+  if (slot) {
+    const plan: Plan = { urgent: slot, moves: [], cost: 0 };
+    const bad = check(w, urgentNeed, s.facts, plan);
+    if (!bad.length) {
+      await say(db, s, "matcher", "search", `The emergency slot on ${fmtDay(slot.start, c.tz)} at ${fmtTime(slot.start, c.tz)} is free, so nobody has to be asked to move`);
+      return applyPlan(db, s, c, p, plan, s.facts, "", EMERGENCY);
+    }
+    await say(db, s, "guard", "refused", `Emergency slot not used: ${bad.join("; ")}`);
+  }
+  const code = await treatment(db, s), need = await needOf(db, s, now, code);
   const byId = new Map(w.bookings.map((b) => [b.id, b]));
   const key = new Map(w.bookings.map((b, i) => [b.id, `B${i + 1}`]));
   const agreed: Move[] = asks.filter((a) => a.status === "agreed").map((a) => ({ bookingId: a.appointment_id, dentistId: a.dentist_id, start: a.start, end: a.end }));
@@ -219,12 +247,12 @@ export async function think(db: Db, caseId: string) {
   const why = plans.length > 1 ? "Of the ways that respect every note and answer, this one changes the least for everyone together." : "It is the only way that respects everyone's notes and answers.";
   const bad = check(w, need, facts, chosen);
   if (bad.length) { await say(db, s, "guard", "refused", `Plan refused: ${bad.join("; ")}`); return giveUp(db, s, "the plan broke a rule", facts); }
-  await applyPlan(db, s, c, p, chosen, facts, why);
+  await applyPlan(db, s, c, p, chosen, facts, why, code);
 }
 const HHMM = (x: string | null) => { const t = x?.trim().padStart(5, "0"); return t && /^([01]\d|2[0-3]):[0-5]\d$/.test(t) ? t : undefined; }; // "9:30" is 09:30
 
 /** Sends the plan's questions, keeps answers that still count, and releases people who are no longer needed. */
-async function applyPlan(db: Db, s: Case, c: Clinic, p: Patient, plan: Plan, facts: Facts, why: string) {
+async function applyPlan(db: Db, s: Case, c: Clinic, p: Patient, plan: Plan, facts: Facts, why: string, code: string) {
   await db.tx(async (t) => {
     const cur = await getCase(t, s.id, true);
     if (cur.version !== s.version || (cur.status !== "planning" && cur.status !== "asking")) return; // something happened meanwhile: that event thinks again
@@ -263,11 +291,11 @@ async function applyPlan(db: Db, s: Case, c: Clinic, p: Patient, plan: Plan, fac
     const sameTime = cur.consent !== "none" && cur.consent_dentist === plan.urgent.dentistId && cur.consent_start?.getTime() === plan.urgent.start.getTime();
     if (!sameTime) {
       await t.q("update cases set consent = 'asked', consent_at = now(), consent_start = $2, consent_dentist = $3 where id = $1", [s.id, plan.urgent.start.toISOString(), plan.urgent.dentistId]);
-      await send(t, c, p, plan.moves.length ? "urgent_ask" : "urgent_free", { dentist: await dentistName(t, plan.urgent.dentistId), ...when(c, plan.urgent.start, p.lang) });
+      await send(t, c, p, plan.moves.length ? "urgent_ask" : code === EMERGENCY ? "urgent_slot" : "urgent_free", { dentist: await dentistName(t, plan.urgent.dentistId), ...when(c, plan.urgent.start, p.lang) });
       await enqueue(t, { clinicId: c.id, kind: "consent_timeout", payload: { caseId: s.id, start: plan.urgent.start.toISOString() }, runAt: addMin(new Date(), CONSENT_MIN), dedupeKey: `consent:${s.id}:${s.version}` });
     }
     const ready = !waiting && sameTime && cur.consent === "yes";
-    await t.q("update cases set status = $2, plan = $3, facts = $4, rounds = rounds + 1 where id = $1", [s.id, ready ? "approval" : "asking", JSON.stringify(stored), JSON.stringify(facts)]);
+    await t.q("update cases set status = $2, plan = $3, facts = $4, procedure_code = $5, rounds = rounds + 1 where id = $1", [s.id, ready ? "approval" : "asking", JSON.stringify(stored), JSON.stringify(facts), code]);
     if (names.length) await say(t, s, "outreach", "asked", `Plan ${cur.rounds + 1}: ${first(p.name)} at ${fmtTime(plan.urgent.start, c.tz)}. Asking ${names.join(", ")}`, { why });
     if (ready) await readyForDentist(t, s, c, p, plan);
   });
@@ -510,7 +538,7 @@ export async function approveCase(db: Db, clinicId: string, caseId: string): Pro
       }
       await send(t, c, p, "urgent_booked", { proc: pr.name, dentist: await dentistName(t, plan.urgent.dentistId), ...when(c, plan.urgent.start, p.lang) });
       await t.q("update cases set status = 'done', closed_at = now(), version = version + 1 where id = $1", [s.id]);
-      if (s.waitlist_id) {
+      if (s.waitlist_id && s.procedure_code !== EMERGENCY) { // after an emergency visit they still wait for the treatment itself
         const [wl] = await t.q<{ current_appointment_id: string | null }>("update waitlist set status = 'booked' where id = $1 returning current_appointment_id", [s.waitlist_id]);
         if (wl?.current_appointment_id) {
           const [old] = await t.q<{ id: string; dentist_id: string; start: Date; end: Date; procedure_code: string }>(
@@ -534,6 +562,30 @@ export async function approveCase(db: Db, clinicId: string, caseId: string): Pro
     });
     return { result: "replanning", why };
   }
+}
+
+/**
+ * The front desk knows better than any note. "Do not ask them" or "fine to ask" for one visit: it replaces what the AI
+ * read, stays with the visit, and a question that is already out is taken back.
+ */
+export async function deskSays(db: Db, clinicId: string, appointmentId: string, ask: boolean) {
+  return db.tx(async (t) => {
+    const cases = await t.q<Case>(`select * from cases where clinic_id = $1 and status in ${LIVE} order by id for update`, [clinicId]);
+    const [a] = await t.q<{ name: string; note_read: NoteRead | null }>(
+      "select p.name, a.note_read from appointments a join patients p on p.id = a.patient_id where a.id = $1 and a.clinic_id = $2 and a.status = 'booked' for update of a", [appointmentId, clinicId]);
+    if (!a) throw new Error("visit not found");
+    const read: NoteRead = { leave: !ask, because: ask ? "The front desk says it is fine to ask" : "The front desk said so", limits: a.note_read?.limits ?? [], by: "desk" };
+    await t.q("update appointments set note_read = $2 where id = $1", [appointmentId, JSON.stringify(read)]);
+    await say(t, { clinic_id: clinicId, id: cases[0]?.id ?? "" }, "receptionist", "desk", `The front desk decides: ${ask ? "it is fine to ask" : "do not ask"} ${first(a.name)}`);
+    for (const s of cases) {
+      const out = (await asksOf(t, s.id)).some((k) => k.appointment_id === appointmentId && (k.status === "sent" || k.status === "agreed"));
+      if (s.status === "planning" || (!ask && out)) { // saying "fine to ask" never disturbs people who are already answering
+        if (s.status !== "planning") await t.q("update cases set status = 'planning' where id = $1", [s.id]);
+        await bump(t, s);
+      }
+    }
+    return { ok: true };
+  });
 }
 
 /** The dentist says no: nobody moves, everyone is told. */

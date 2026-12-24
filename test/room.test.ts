@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { applySchema, pgliteDb, postgresDb, type Db } from "../src/lib/db";
 import { createFullClinic } from "../src/lib/demo";
 import { cancelAppointment, drain, receive } from "../src/lib/workflow";
-import { approveCase, declineCase } from "../src/lib/room";
+import { approveCase, declineCase, deskSays } from "../src/lib/room";
 import { dangerIn, needRules } from "../src/lib/reader";
 import { clinicState } from "../src/lib/state";
 
@@ -331,6 +331,107 @@ describe.each(backends)("making room on %s", (_n, open) => {
     await say("Arjun Kamath", PAIN);
     expect((await declineCase(db, clinicId, (await theCase()).id)).result).toBe("cancelled");
     expect(await last("Kavya Hegde")).toBe("move_keep");
+  });
+
+  describe("a clinic that keeps a slot for emergencies", () => {
+    const hhmm = (d: Date) => new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Kolkata", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(d);
+    const code = async () => (await db.q<{ procedure_code: string }>("select procedure_code from cases where clinic_id = $1", [clinicId]))[0].procedure_code;
+    const keptTaken = async () => (await db.q<{ name: string; code: string }>(
+      `select p.name, a.procedure_code as code from appointments a join patients p on p.id = a.patient_id join emergency_slots e on e.dentist_id = a.dentist_id
+       where a.clinic_id = $1 and a.status = 'booked' and (lower(a.during) at time zone 'Asia/Kolkata')::time < e.at::time + e.minutes * interval '1 minute'
+         and (upper(a.during) at time zone 'Asia/Kolkata')::time > e.at::time`, [clinicId])).map((r) => `${r.name.split(" ")[0]} ${r.code}`);
+    beforeEach(async () => {
+      const d = await createFullClinic(db, { emergency: true });
+      clinicId = d.clinicId; ids = d.ids;
+    });
+
+    it("uses it first: nobody is asked to move, the dentist still decides, and the treatment stays on the waitlist", async () => {
+      const before = await visits();
+      await say("Arjun Kamath", PAIN);
+      expect(await last("Arjun Kamath")).toBe("urgent_slot");
+      expect(await asked()).toEqual([]);
+      expect(hhmm(new Date((await theCase()).plan.urgent.start))).toBe("10:00");
+      await say("Arjun Kamath", "yes");
+      expect((await theCase()).status).toBe("approval");
+      expect(await visits()).toEqual(before);
+      expect((await approveCase(db, clinicId, (await theCase()).id)).result).toBe("done");
+      expect(await keptTaken()).toEqual(["Arjun emergency"]);
+      expect(await visits()).toHaveLength(before.length + 1);
+      const [w] = await db.q<{ status: string }>("select status from waitlist where patient_id = $1", [ids["Arjun Kamath"]]);
+      expect(w.status).not.toBe("booked");
+    });
+
+    it("when that time does not suit, it makes room as usual, for the full treatment, and moves nobody into the kept slot", async () => {
+      await say("Arjun Kamath", PAIN);
+      await say("Arjun Kamath", "no");
+      expect(await code()).toBe("rct");
+      expect(await last("Arjun Kamath")).toBe("urgent_ask");
+      for (let i = 0; i < 12 && (await theCase()).status === "asking"; i++) {
+        await say("Arjun Kamath", "yes");
+        for (const x of (await asked()).filter((y) => y.endsWith("sent"))) await say(Object.keys(ids).find((k) => k.startsWith(x.split(" ")[0]))!, "yes");
+      }
+      expect((await theCase()).status).toBe("approval");
+      expect((await approveCase(db, clinicId, (await theCase()).id)).result).toBe("done");
+      expect(await keptTaken()).toEqual([]);
+    });
+
+    it("a second patient in pain is not offered the slot that is already on offer", async () => {
+      await say("Arjun Kamath", PAIN);
+      await say("Farhan Sheikh", PAIN);
+      const r = await db.q<{ d: string; t: Date }>("select consent_dentist as d, consent_start as t from cases where clinic_id = $1 and consent <> 'none'", [clinicId]);
+      expect(new Set(r.map((x) => `${x.d} ${+x.t}`)).size).toBe(r.length);
+      expect((await db.q("select 1 from cases where clinic_id = $1 and procedure_code = 'emergency'", [clinicId])).length).toBe(1);
+    });
+
+    it("if the patient cancels, the slot stays free for emergencies and is not offered to the waitlist", async () => {
+      await say("Arjun Kamath", PAIN); await say("Arjun Kamath", "yes");
+      await approveCase(db, clinicId, (await theCase()).id);
+      const [a] = await db.q<{ id: string }>("select id from appointments where clinic_id = $1 and procedure_code = 'emergency' and status = 'booked'", [clinicId]);
+      await cancelAppointment(db, clinicId, a.id); await drain(db, { clinicId });
+      expect(await db.q("select 1 from openings where clinic_id = $1", [clinicId])).toEqual([]);
+      expect((await clinicState(db, clinicId))!.kept).toHaveLength(1);
+    });
+  });
+
+  describe("the front desk corrects the AI", () => {
+    const visitOf = async (name: string) => (await db.q<{ id: string }>("select id from appointments where patient_id = $1 and status = 'booked'", [ids[name]]))[0].id;
+
+    it("'do not ask' takes the question back, plans without them, and is remembered", async () => {
+      await say("Arjun Kamath", PAIN); await say("Arjun Kamath", "yes"); await say("Kavya Hegde", "yes");
+      await deskSays(db, clinicId, await visitOf("Kavya Hegde"), false); await drain(db, { clinicId });
+      expect(await last("Kavya Hegde")).toBe("move_keep");
+      expect((await asked()).filter((x) => x.startsWith("Kavya"))).toEqual(["Kavya withdrawn"]);
+      const s = await theCase();
+      expect(s.plan?.moves.map((m) => m.bookingId) ?? []).not.toContain(await visitOf("Kavya Hegde"));
+      const a = (await clinicState(db, clinicId))!.appointments.find((x) => x.patient === "Kavya Hegde")!;
+      expect(a.leave).toBe("The front desk said so"); expect(a.desk).toBe(true);
+    });
+
+    it("'do not ask' also works after everyone agreed and before the dentist approves", async () => {
+      const before = await visits();
+      await say("Arjun Kamath", PAIN); await say("Arjun Kamath", "yes"); await say("Kavya Hegde", "yes"); await say("Nisha Prabhu", "yes");
+      const id = (await theCase()).id;
+      await deskSays(db, clinicId, await visitOf("Nisha Prabhu"), false);
+      expect((await approveCase(db, clinicId, id)).result).toBe("not_ready");
+      await drain(db, { clinicId });
+      expect((await asked()).filter((x) => x.startsWith("Nisha"))).toEqual(["Nisha withdrawn"]);
+      expect(await visits()).toEqual(before);
+    });
+
+    it("'fine to ask' opens up someone the AI left alone, and does not disturb people already answering", async () => {
+      await say("Arjun Kamath", PAIN);
+      const names = await asked();
+      const left = (await clinicState(db, clinicId))!.appointments.find((x) => x.leave && x.status === "booked")!;
+      await deskSays(db, clinicId, left.id, true); await drain(db, { clinicId });
+      expect(await asked()).toEqual(names);
+      expect((await clinicState(db, clinicId))!.appointments.find((x) => x.id === left.id)!.leave).toBeNull();
+    });
+
+    it("it cannot reach another clinic's visits", async () => {
+      const mine = await visitOf("Kavya Hegde");
+      const other = await createFullClinic(db);
+      await expect(deskSays(db, other.clinicId, mine, false)).rejects.toThrow("not found");
+    });
   });
 });
 

@@ -16,7 +16,9 @@ Refill is an AI assistant for the front desk of a small dental clinic. When some
 2. **You are Arjun.** Send his message. The AI reads the front desk's notes, leaves some people alone (Mohan flies back to Dubai that night) and asks others.
 3. **Answer as the people who were asked.** Type anything you like. Try *ok but only tomorrow itself, after 6*: the plan no longer works, so it makes a new one.
 4. **You are Dr. Rao.** Say yes, and everyone moves at the same moment. Say no, and nobody does.
-5. Under **More of the clinic**, make 90% of the AI calls fail and start again. Notes nobody could read protect their patients, and only a plain yes counts.
+5. **You are the front desk.** The AI's reading of a note is only a suggestion. Press *Fine to ask* or *Don't ask* beside a name to correct it; a question that is already out is taken back.
+6. At the end press **Try an emergency slot**: the same day in a clinic that keeps 10:00 free for patients in pain. Refill uses it first, and nobody has to move.
+7. Under **More of the clinic**, make 90% of the AI calls fail and start again. Notes nobody could read protect their patients, and only a plain yes counts.
 
 ## Why it is hard
 
@@ -26,7 +28,8 @@ The calendar says who *could* move. It does not say who *should*. That is in the
 
 | Step | Who | What holds it back |
 |---|---|---|
-| Read the front desk's notes into facts | AI | A note it cannot read protects that patient |
+| Use a free emergency slot first, if the clinic keeps one | Code | No other patient is booked or moved into it. The full treatment stays on the waitlist |
+| Read the front desk's notes into facts | AI | A note it cannot read protects that patient. The front desk can correct any reading, and the correction stays |
 | Search for ways to make room, also in chains (A takes B's time, B takes a free one) | Code | At most 3 people move, each with 2 hours' notice, inside clinic hours, with a dentist who does that treatment |
 | Take the plan that changes least, and ask | Code | Messages are fixed templates in six languages. Nobody is told who is ill |
 | Understand the answers in English, Kannada, Hindi and mixes | AI | Only a clear yes counts. "Only after 6" becomes a rule for the next plan. Silence is a no |
@@ -40,7 +43,9 @@ flowchart LR
   P([Patient in pain]) -- WhatsApp --> Q[(Job queue in Postgres)]
   Q --> D{Danger sign?}
   D -- yes --> H[Hospital message, front desk calls]
-  D -- no --> N[AI reads the notes]
+  D -- no --> E{Emergency slot free?}
+  E -- "yes, nobody moves" --> A
+  E -- no --> N[AI reads the notes]
   N --> S[Code searches plans]
   S --> K[Second rule check, in separate code]
   K --> A[Ask everyone, Arjun too]
@@ -112,6 +117,15 @@ The third set was written for judges who will test in their own language, commit
 
 `gemini-3.5-flash-lite`, temperature 0, every prediction recorded in [`eval/triage-preds.json`](eval/triage-preds.json) so `npm run eval:triage` re-scores without a key. All three v1 mistakes on the main set were Latin-script Kannada refusals (*"nale 5 ge baralla"*, *"bartilla nale"*, *"naale aagalla"*), read as rescheduling or even confirming; v2 adds a five-line Kannada glossary and fixes them, but reads the Hindi *"paune chhe"* (quarter to six) as 6:15. That slip is visible to the patient, who is asked to confirm the time. The held-out set was written after I had seen one live mistake but before any evaluation run. Every mistake is listed in [the results](eval/triage-results.md).
 
+### What three dentists changed
+
+I messaged dental clinics in December 2026, and three dentists answered a short survey. Three answers are not statistics, but they changed the product:
+
+- **One keeps two fixed slots a day for patients with severe pain or swelling who call first.** Refill had no idea of such slots and went straight to moving people. It now uses them first.
+- **Two were given the same five patients and asked who may be moved. They agreed on one of the five.** Refill would ask a patient who works next door; one of the two would not. So there is no single right reading of a note, and the front desk can now correct the AI for each patient.
+
+This also limits the numbers above: "should have been left alone" means by the labels of the test, not by every dentist.
+
 ### The mistake that changed the design
 
 The first version asked everybody except the patient in pain: it assumed any time would suit someone who hurts. A separate reviewer booked Arjun for a time he had never seen. He is now asked first, and one missing yes, his included, stops everything. The same review found that "I can't breathe" inside a reply about scheduling was read as a scheduling answer; code now looks for danger words before anything else.
@@ -159,7 +173,8 @@ Production: `DATABASE_URL` (Postgres 15+) and `GOOGLE_GENERATIVE_AI_API_KEY`. Th
 
 ## Limits
 
-- **No real clinic has used this.** The clinic, the patients and WhatsApp are simulated, and I wrote the test days myself.
+- **No real clinic has used this.** Three dentists answered questions; none has run it. The clinic, the patients and WhatsApp are simulated, and I wrote the test days myself.
+- The emergency slots are part of the demo clinic's data. There is no settings page for them yet.
 - There is no login, so the demo cannot prove that the person who approves is the dentist.
 - A yes is a yes because a model read it as one with at least 60% confidence; everything less goes to a person.
 - With two patients in pain, the first to write is served first.

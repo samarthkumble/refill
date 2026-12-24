@@ -1,7 +1,7 @@
 import { after } from "next/server";
 import { db } from "@/lib/db";
 import { cancelAppointment, drain, markNoShow } from "@/lib/workflow";
-import { approveCase, declineCase, startCase } from "@/lib/room";
+import { approveCase, declineCase, deskSays, startCase } from "@/lib/room";
 import { handle, uuid } from "../../../_util";
 
 export const dynamic = "force-dynamic";
@@ -9,7 +9,7 @@ export const dynamic = "force-dynamic";
 /** Front-desk actions and demo settings. */
 export const POST = handle(async (req: Request, ctx: { params: Promise<{ id: string }> }) => {
   const id = uuid((await ctx.params).id, "clinic");
-  const b = (await req.json()) as { type?: string; appointmentId?: string; caseId?: string; patientId?: string; chaos?: number; ttlSec?: number };
+  const b = (await req.json()) as { type?: string; appointmentId?: string; caseId?: string; patientId?: string; ask?: boolean; chaos?: number; ttlSec?: number };
   const d = await db();
   const [c] = await d.q<{ demo: boolean }>("select demo from clinics where id = $1", [id]);
   if (!c) throw new Error("clinic not found");
@@ -18,6 +18,7 @@ export const POST = handle(async (req: Request, ctx: { params: Promise<{ id: str
   else if (b.type === "no_show") out = { openingId: await markNoShow(d, id, uuid(b.appointmentId, "appointment")) };
   else if (b.type === "approve_case") out = await approveCase(d, id, uuid(b.caseId, "case")); // the dentist
   else if (b.type === "stop_case") out = await declineCase(d, id, uuid(b.caseId, "case"));
+  else if (b.type === "desk_says") out = await deskSays(d, id, uuid(b.appointmentId, "appointment"), b.ask === true); // a person corrects what the AI read
   else if (b.type === "make_room") {
     const [p] = await d.q("select 1 from patients where id = $1 and clinic_id = $2", [uuid(b.patientId, "patient"), id]);
     if (!p) throw new Error("patient not found");

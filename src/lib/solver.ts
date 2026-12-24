@@ -19,6 +19,7 @@ export type Need = { patientId: string; code: string; minutes: number; dentistId
 export type World = {
   now: Date; tz: string; open: string; close: string; days: string[]; // clinic-local dates we may use
   dentists: RoomDentist[]; bookings: Booking[]; holds: { dentistId: string; start: Date; end: Date }[];
+  kept?: { dentistId: string; start: Date; end: Date }[]; // free emergency slots: only an emergency visit may use them
 };
 export type Facts = { refused: string[]; limits: Record<string, Limit[]>; // keyed by booking id
   need?: Limit[]; notAt?: string[] };                                                     // what the urgent patient told us
@@ -40,7 +41,8 @@ export const MAX_MOVES = 3;
 export const NOTICE_MIN = 120;
 
 const hit = (a: { start: Date; end: Date }, b: { start: Date; end: Date }) => a.start < b.end && b.start < a.end;
-const can = (d: RoomDentist, code: string) => d.does === null || d.does.includes(code);
+export const EMERGENCY = "emergency"; // a short visit to ease the pain; every dentist does it
+const can = (d: RoomDentist, code: string) => code === EMERGENCY || d.does === null || d.does.includes(code);
 
 function fits(limits: Limit[] | undefined, start: Date, end: Date, tz: string) {
   if (!limits?.length) return true;
@@ -52,7 +54,7 @@ function fits(limits: Limit[] | undefined, start: Date, end: Date, tz: string) {
 const limitsOf = (b: Booking, f: Facts) => [...(f.limits[b.id] ?? []), ...(b.noteLimits ?? [])];
 
 /** Can the urgent patient come then? Their words, their waitlist entry and what they already turned down all count. */
-function suits(n: Need, start: Date, end: Date, tz: string) {
+export function suits(n: Need, start: Date, end: Date, tz: string) {
   if (n.notAt?.includes(start.getTime()) || !fits(n.limits, start, end, tz)) return false;
   if (!n.windows?.length) return true;
   const s = local(start, tz), e = local(end, tz);
@@ -90,6 +92,7 @@ export function solve(w: World, need: Need, facts: Facts, o: { agreed?: Move[]; 
   const blocked = new Set(facts.refused);
   const movable = (b: Booking) => !b.fixed && !b.leave && !blocked.has(b.id);
   const best = new Map<string, Plan>();
+  const closed = [...w.holds, ...(w.kept ?? [])];
   const worst = () => (best.size < top * 3 ? Infinity : Math.max(...[...best.values()].map((p) => p.cost)));
 
   // where each booking could go, cheapest first, computed once
@@ -130,7 +133,7 @@ export function solve(w: World, need: Need, facts: Facts, o: { agreed?: Move[]; 
       if (cost + s.cost >= worst() || (free >= 4 && chained >= 6)) break;
       if (s.dentistId === urgent.dentistId && hit(s, urgent)) continue;
       if (moves.some((m) => hit(m, s) && (m.dentistId === s.dentistId || byId.get(m.bookingId)!.patientId === b.patientId))) continue;
-      if (w.holds.some((h) => h.dentistId === s.dentistId && hit(h, s))) continue;
+      if (closed.some((h) => h.dentistId === s.dentistId && hit(h, s))) continue;
       const clash = w.bookings.filter((x) => !gone.has(x.id) && hit(x, s) && (x.dentistId === s.dentistId || x.patientId === b.patientId));
       if (clash.some((x) => !movable(x) || x.patientId === b.patientId)) continue;
       if (moves.length + 1 + rest.length + clash.length > maxMoves) continue;
@@ -143,7 +146,7 @@ export function solve(w: World, need: Need, facts: Facts, o: { agreed?: Move[]; 
   const who = w.dentists.filter((d) => can(d, need.code) && (!need.dentistId || need.dentistId === d.id));
   for (const u of grid(w, who, need.minutes, need.earliest, need.latest)) {
     if (u.end > need.latest || !suits(need, u.start, u.end, w.tz)) continue;
-    if (w.holds.some((h) => h.dentistId === u.dentistId && hit(h, u))) continue;
+    if (closed.some((h) => h.dentistId === u.dentistId && hit(h, u))) continue;
     if (w.bookings.some((b) => b.patientId === need.patientId && hit(b, u))) continue;
     const clash = w.bookings.filter((b) => b.dentistId === u.dentistId && hit(b, u));
     if (clash.length > maxMoves || clash.some((b) => !movable(b))) continue;
@@ -196,5 +199,6 @@ export function check(w: World, need: Need, facts: Facts, p: Plan): string[] {
     if (hit(a, b) && (a.dentistId === b.dentistId || a.patientId === b.patientId)) bad.push(`${a.name} and ${b.name} would overlap at ${label(a.start > b.start ? a.start : b.start)}`);
   }
   for (const x of all) if (moved.has(x.id) && w.holds.some((h) => h.dentistId === x.dentistId && hit(h, x))) bad.push(`${label(x.start)} is being offered to someone else`);
+  for (const x of all) if (moved.has(x.id) && !(x.id === "urgent" && need.code === EMERGENCY) && w.kept?.some((h) => h.dentistId === x.dentistId && hit(h, x))) bad.push(`${label(x.start)} is kept for emergencies`);
   return bad;
 }

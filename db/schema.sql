@@ -212,6 +212,16 @@ alter table asks add column if not exists was_dentist_id uuid;
 create unique index if not exists asks_one_live on asks (appointment_id) where (status in ('sent', 'agreed'));
 create index if not exists asks_patient_idx on asks (patient_id, status);
 
+-- Short times a clinic keeps free every day for patients in pain. Nobody else is booked or moved into them.
+create table if not exists emergency_slots (
+  id uuid primary key default gen_random_uuid(),
+  clinic_id uuid not null references clinics on delete cascade,
+  dentist_id uuid not null references dentists on delete cascade,
+  at text not null check (at ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$'),   -- clinic time
+  minutes int not null default 30 check (minutes between 15 and 120),
+  unique (dentist_id, at)
+);
+
 -- Shared circuit breaker for the model API: serverless instances share no memory, so the state lives here.
 create table if not exists breakers (
   name text primary key,
@@ -232,5 +242,6 @@ insert into procedures (code, name, minutes, price_inr) values
   ('extraction', 'Tooth extraction', 30, 1500),
   ('filling', 'Tooth-coloured filling', 45, 1800),
   ('crown_fit', 'Crown fitting', 45, 2500),
-  ('rct', 'Root canal treatment', 60, 6500)
+  ('rct', 'Root canal treatment', 60, 6500),
+  ('emergency', 'Emergency visit', 30, 800)
 on conflict (code) do nothing;

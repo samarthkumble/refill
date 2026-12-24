@@ -4,8 +4,8 @@ import { addMin, at, local } from "./time";
 import { getClinic } from "./workflow";
 
 /** Row shapes as the console receives them (timestamps arrive as ISO strings). */
-type Appt = { id: string; dentistId: string; patient: string; patientId: string; proc: string; code: string; start: string; end: string; status: string; source: string; note: string; moved: boolean; urgent: boolean; leave: string | null; noteRead: boolean };
-type CaseRow = { id: string; patient: string; patientId: string; proc: string; minutes: number; price: number; status: string; words: string; rounds: number; createdAt: string; closedAt: string | null; latest: string; start: string | null; end: string | null; dentistId: string | null; dentist: string | null; consent: string; consentAt: string | null };
+type Appt = { id: string; dentistId: string; patient: string; patientId: string; proc: string; code: string; start: string; end: string; status: string; source: string; note: string; moved: boolean; urgent: boolean; leave: string | null; noteRead: boolean; desk: boolean };
+type CaseRow = { id: string; patient: string; patientId: string; proc: string; code: string; minutes: number; price: number; status: string; words: string; rounds: number; createdAt: string; closedAt: string | null; latest: string; start: string | null; end: string | null; dentistId: string | null; dentist: string | null; consent: string; consentAt: string | null };
 type AskRow = { id: string; caseId: string; appointmentId: string; patient: string; patientId: string; proc: string; status: string; was: string; wasDentistId: string; wasEnd: string; start: string; end: string; dentistId: string; dentist: string; note: string; sentAt: string; expiresAt: string };
 type OpeningRow = { id: string; dentistId: string; dentist: string; start: string; end: string; reason: string; status: string; wave: number; nextWaveAt: string | null; value: number; createdAt: string; closedAt: string | null; filledBy: string | null };
 type OfferRow = { id: string; openingId: string; patient: string; patientId: string; status: string; wave: number; rank: number; score: number; reasons: string[]; start: string; expiresAt: string; sentAt: string; respondedAt: string | null };
@@ -18,12 +18,12 @@ export async function clinicState(db: Db, clinicId: string) {
   const day = local(addMin(at(local(now, c.tz).date, "12:00", c.tz), 1440), c.tz).date; // tomorrow
   const dayStart = at(day, "00:00", c.tz), dayEnd = addMin(dayStart, 1440);
 
-  const [dentists, appointments, openings, offers, waitlist, phones, msgs, trace, stats, cases, asks] = await Promise.all([
+  const [dentists, appointments, openings, offers, waitlist, phones, msgs, trace, stats, cases, asks, slots] = await Promise.all([
     db.q<{ id: string; name: string }>("select id, name from dentists where clinic_id = $1 order by name desc", [clinicId]),
     db.q<Appt>(`select a.id, a.dentist_id as "dentistId", p.name as patient, p.id as "patientId", pr.name as proc, pr.code,
                  lower(a.during) as start, upper(a.during) as "end", a.status, a.source, a.note, a.moved_at is not null as moved, a.urgent,
                  case when (a.note_read->>'leave')::boolean then a.note_read->>'because'
-                      when a.note <> '' and a.note_read is null and exists (select 1 from cases k where k.clinic_id = a.clinic_id and k.status in ('asking', 'approval', 'done')) then 'the AI could not read the note' end as leave, a.note_read is not null as "noteRead"
+                      when a.note <> '' and a.note_read is null and exists (select 1 from cases k where k.clinic_id = a.clinic_id and k.status in ('asking', 'approval', 'done') and k.procedure_code <> 'emergency') then 'the AI could not read the note' end as leave, a.note_read is not null as "noteRead", coalesce(a.note_read->>'by' = 'desk', false) as desk
           from appointments a join patients p on p.id = a.patient_id join procedures pr on pr.code = a.procedure_code
           where a.clinic_id = $1 and a.during && tstzrange($2::timestamptz, $3::timestamptz) order by lower(a.during)`,
       [clinicId, dayStart.toISOString(), dayEnd.toISOString()]),
@@ -58,7 +58,7 @@ export async function clinicState(db: Db, clinicId: string) {
          (select count(*)::int from jobs where clinic_id = $1 and status in ('queued', 'running')) as queued,
          (select count(*)::int from jobs where clinic_id = $1 and status = 'failed') as failed,
          (select count(*)::int from trace where clinic_id = $1 and kind = 'job_retry') as retries`, [clinicId]),
-    db.q<CaseRow>(`select s.id, p.name as patient, p.id as "patientId", pr.name as proc, pr.minutes, pr.price_inr as price, s.status, s.words, s.rounds, s.created_at as "createdAt", s.closed_at as "closedAt", s.latest, s.consent, s.consent_at as "consentAt",
+    db.q<CaseRow>(`select s.id, p.name as patient, p.id as "patientId", pr.name as proc, pr.code, pr.minutes, pr.price_inr as price, s.status, s.words, s.rounds, s.created_at as "createdAt", s.closed_at as "closedAt", s.latest, s.consent, s.consent_at as "consentAt",
                  s.plan->'urgent'->>'start' as start, s.plan->'urgent'->>'end' as "end", s.plan->'urgent'->>'dentistId' as "dentistId", d.name as dentist
           from cases s join patients p on p.id = s.patient_id join procedures pr on pr.code = s.procedure_code left join dentists d on d.id::text = s.plan->'urgent'->>'dentistId'
           where s.clinic_id = $1 order by s.created_at desc limit 10`, [clinicId]),
@@ -68,11 +68,14 @@ export async function clinicState(db: Db, clinicId: string) {
           from asks k join cases s on s.id = k.case_id join patients p on p.id = k.patient_id join appointments a on a.id = k.appointment_id
           join procedures pr on pr.code = a.procedure_code join dentists d on d.id = k.dentist_id
           where s.clinic_id = $1 order by k.sent_at, k.id`, [clinicId]),
+    db.q<{ dentistId: string; at: string; minutes: number }>('select dentist_id as "dentistId", at, minutes from emergency_slots where clinic_id = $1 order by at', [clinicId]),
   ]);
+  const kept = slots.map((x) => { const start = at(day, x.at, c.tz); return { dentistId: x.dentistId, start: start.toISOString(), end: addMin(start, x.minutes).toISOString() }; })
+    .filter((x) => !appointments.some((a) => a.status === "booked" && a.dentistId === x.dentistId && new Date(a.start) < new Date(x.end) && new Date(x.start) < new Date(a.end)));
 
   return {
     clinic: { id: c.id, name: c.name, city: c.city, tz: c.tz, ttlSec: c.offer_ttl_sec, waveSize: c.wave_size, maxWaves: c.max_waves, chaos: c.chaos_llm_fail_rate },
-    now, day, dentists, appointments, trace,
+    now, day, dentists, appointments, trace, kept,
     openings: openings.map((o) => ({ ...o, offers: offers.filter((f) => f.openingId === o.id) })),
     cases: cases.map((x) => ({ ...x, asks: asks.filter((k) => k.caseId === x.id) })),
     waitlist: waitlist.map((w) => ({

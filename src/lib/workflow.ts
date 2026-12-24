@@ -80,7 +80,12 @@ export const when = (c: Clinic, d: Date, lang: Lang = "en") => ({ day: fmtDay(d,
 
 /** Frees a booked slot and starts refilling it. */
 export async function openSlot(db: Db, c: Clinic, apt: { id: string; dentist_id: string; start: Date; end: Date; procedure_code: string },
-  reason: "cancelled" | "no_show" | "moved_up" | "manual", startOverride?: Date) {
+  reason: "cancelled" | "no_show" | "moved_up" | "manual", startOverride?: Date): Promise<string | null> {
+  if (apt.procedure_code === "emergency") { // a slot kept for pain is never offered to the ordinary waitlist
+    await trace(db, { clinicId: c.id, actor: "supervisor", kind: "opening", summary: `An emergency slot is free again: ${fmtDay(apt.start, c.tz)} ${fmtTime(apt.start, c.tz)}` });
+    await wakeCases(db, c.id, "an emergency slot is free again");
+    return null;
+  }
   const start = startOverride ?? apt.start;
   const p = await proc(db, apt.procedure_code);
   const [o] = await db.q<{ id: string }>(

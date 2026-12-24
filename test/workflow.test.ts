@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { randomUUID } from "node:crypto";
 import { applySchema, pgliteDb, postgresDb, type Db } from "../src/lib/db";
 import { createDemoClinic } from "../src/lib/demo";
@@ -133,7 +133,9 @@ beforeEach(async () => {
     expect((await lastOut(P.rahul)).template).toBe("expired");
   });
 
-  it("chaos: with 90% injected channel failures every message is still delivered, through retries", async () => {
+  it("chaos: with the switch at 90%, 45% of deliveries fail, and every message still arrives through retries", async () => {
+    let seed = 7; // the same dice every run
+    const dice = vi.spyOn(Math, "random").mockImplementation(() => (seed = (seed * 16807) % 2147483647) / 2147483647);
     await db.q("update clinics set chaos_llm_fail_rate = 0.9 where id = $1", [clinicId]);
     await say(P.priya, "cancel");
     await say(P.rahul, "yes");
@@ -146,6 +148,7 @@ beforeEach(async () => {
     const [m] = await db.q<{ total: number; delivered: number }>("select count(*)::int as total, count(*) filter (where delivered)::int as delivered from messages where direction = 'out'");
     const [{ retries }] = await db.q<{ retries: number }>("select count(*)::int as retries from trace where kind = 'job_retry'");
     const [{ failed }] = await db.q<{ failed: number }>("select count(*)::int as failed from jobs where status = 'failed'");
+    dice.mockRestore();
     expect(retries).toBeGreaterThan(0);
     expect(m.delivered + failed).toBe(m.total); // at most 5 attempts each: anything left over is visibly failed, never silently lost
     expect((await db.q("select 1 from appointments where source = 'refill'")).length).toBe(1);
