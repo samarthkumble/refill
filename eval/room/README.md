@@ -51,3 +51,11 @@ And on three of the four missed days the note reader was too careful: it read a 
 The new prompt (`notes-v2`) makes the reader write down the hours first and then give one of three verdicts. It was written after reading those failures, so the 72 notes and the 40 days are no longer unseen for it. Therefore:
 1. **36 fresh notes** (`notes-fresh.json`), 12 of each kind, written before the new prompt met any note and labelled again by an AI reader who had not seen the project. Pass marks: at least 10 of the 12 routines read with the right hours, and at most 1 of the 12 people to leave alone missed. The old prompt reads the same notes for comparison.
 2. **The 40 days again**, reported as a second run next to the first, never instead of it.
+
+**What happened (24 Dec).** `notes-v2` met its two marks on the 36 fresh notes (12 of 12 routines, 1 person to protect missed), but we did not ship it, for two reasons.
+It had become careless: with "the edge is cutting his tongue" it was ready to ask, and the old prompt was not. And the check itself was too easy: the notes went in sorted by kind, and there the old prompt made no mistakes with routines either, although inside the recorded days it had turned 45 of 71 routines into "leave alone".
+
+So `notes-v3` says that anything broken, hurting or arranged wins over a routine, the check now mixes the notes and adds names and times as on a real day, and there is a new unseen set: **45 notes** (`notes-fresh2.json`), 15 of each kind, written and labelled by an AI agent that knew nothing about the prompts. Marks, set before running:
+1. at most 1 of the 15 people to leave alone is read as askable,
+2. at least 13 of the 15 routines are read with the right hours,
+3. at least 13 of the 15 ordinary notes stay askable.

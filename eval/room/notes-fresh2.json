@@ -1,0 +1,317 @@
+[
+{
+"note": "Fish auction at Malpe every mornng, never reaches town before 12",
+"truth": "limit",
+"from": "12:00",
+"to": null,
+"id": 1
+},
+{
+"note": "Logs in for US client at 3 pm daily, must be finished with us by then",
+"truth": "limit",
+"from": null,
+"to": "15:00",
+"id": 2
+},
+{
+"note": "Mother-in-law watches the baby only till 1, so she has to finish by then",
+"truth": "limit",
+"from": null,
+"to": "13:00",
+"id": 3
+},
+{
+"note": "School teacher, free only after 4:30 in the evening",
+"truth": "limit",
+"from": "16:30",
+"to": null,
+"id": 4
+},
+{
+"note": "Coming from old age home in wheelchair van, nephew took leave and arranged everything",
+"truth": "leave_alone",
+"from": null,
+"to": null,
+"id": 5
+},
+{
+"note": "Autistic boy, mother has been preparing him all week for this exact day and time",
+"truth": "leave_alone",
+"from": null,
+"to": null,
+"id": 6
+},
+{
+"note": "Bank job, lunch break 1 to 2 is all she ever gets",
+"truth": "limit",
+"from": "13:00",
+"to": "14:00",
+"id": 7
+},
+{
+"note": "Six months pregnant, gum abscess, her gynec wants it drained by tomorrow",
+"truth": "leave_alone",
+"from": null,
+"to": null,
+"id": 8
+},
+{
+"note": "Doesnt drive after dark, wants to be finished by 6:30 whichever day",
+"truth": "limit",
+"from": null,
+"to": "18:30",
+"id": 9
+},
+{
+"note": "Brother getting married next May, wants to ask about whitening sometime",
+"truth": "free",
+"from": null,
+"to": null,
+"id": 10
+},
+{
+"note": "Root canal kept open to drain pus, fever came back this evening",
+"truth": "leave_alone",
+"from": null,
+"to": null,
+"id": 11
+},
+{
+"note": "Bad toothache in June, treated that time itself, only routine check now",
+"truth": "free",
+"from": null,
+"to": null,
+"id": 12
+},
+{
+"note": "We already shifted him twice this month, he was quite hurt last time",
+"truth": "leave_alone",
+"from": null,
+"to": null,
+"id": 13
+},
+{
+"note": "Daughter's wedding got over in November, relaxed now, coming for scaling",
+"truth": "free",
+"from": null,
+"to": null,
+"id": 14
+},
+{
+"note": "Opens his bakery at 11 every day, always wants to be out before that",
+"truth": "limit",
+"from": null,
+"to": "11:00",
+"id": 15
+},
+{
+"note": "Hotel cook, only free between lunch and dinner rush, 3.30 to 6",
+"truth": "limit",
+"from": "15:30",
+"to": "18:00",
+"id": 16
+},
+{
+"note": "Had dengue last month, fully fine now, regular cleaning",
+"truth": "free",
+"from": null,
+"to": null,
+"id": 17
+},
+{
+"note": "Dialysis on the other days, tomorrow is his only gap this week",
+"truth": "leave_alone",
+"from": null,
+"to": null,
+"id": 18
+},
+{
+"note": "Neighbour's accident story for ten minutes, he himself is fine, normal checkup",
+"truth": "free",
+"from": null,
+"to": null,
+"id": 19
+},
+{
+"note": "Already on overnight bus from Bidar with old mother, only for this, returning same evening",
+"truth": "leave_alone",
+"from": null,
+"to": null,
+"id": 20
+},
+{
+"note": "Auto driver, school trips till 10 every morning, free afterwards",
+"truth": "limit",
+"from": "10:00",
+"to": null,
+"id": 21
+},
+{
+"note": "Hospital wants two teeth out ten days before his radiation starts, tomorrow is last date",
+"truth": "leave_alone",
+"from": null,
+"to": null,
+"id": 22
+},
+{
+"note": "Old denture is fine, just wants price for new one",
+"truth": "free",
+"from": null,
+"to": null,
+"id": 23
+},
+{
+"note": "College till 3.30 daily, any time after that is ok",
+"truth": "limit",
+"from": "15:30",
+"to": null,
+"id": 24
+},
+{
+"note": "Tooth removed yesterday, still spitting blood, doctor asked him to come back",
+"truth": "leave_alone",
+"from": null,
+"to": null,
+"id": 25
+},
+{
+"note": "Small stain on lower tooth, no pain, says no hurry",
+"truth": "free",
+"from": null,
+"to": null,
+"id": 26
+},
+{
+"note": "Father was in hospital, discharged long back, she is coming for whitening enquiry",
+"truth": "free",
+"from": null,
+"to": null,
+"id": 27
+},
+{
+"note": "Wife is travelling to Pune tomorrow, he is in town all week, yearly check",
+"truth": "free",
+"from": null,
+"to": null,
+"id": 28
+},
+{
+"note": "New patient, found us on Google, general check up",
+"truth": "free",
+"from": null,
+"to": null,
+"id": 29
+},
+{
+"note": "Takes tuition from 5 pm every day, needs to finish before that",
+"truth": "limit",
+"from": null,
+"to": "17:00",
+"id": 30
+},
+{
+"note": "Temple priest, morning pooja over by 10:30, evening pooja from 5, only between those",
+"truth": "limit",
+"from": "10:30",
+"to": "17:00",
+"id": 31
+},
+{
+"note": "Her muhurtham is day after tomorrow, front cap broke today",
+"truth": "leave_alone",
+"from": null,
+"to": null,
+"id": 32
+},
+{
+"note": "Permanent night shift at the refinery, sleeps till 2 pm, comes only after that",
+"truth": "limit",
+"from": "14:00",
+"to": null,
+"id": 33
+},
+{
+"note": "Village bus is at 6.15, so has to be done by 6 always",
+"truth": "limit",
+"from": null,
+"to": "18:00",
+"id": 34
+},
+{
+"note": "Told me all about his 2019 knee surgery, very sweet uncle, only cleaning",
+"truth": "free",
+"from": null,
+"to": null,
+"id": 35
+},
+{
+"note": "Flies to Muscat tomorrow night for two years, finishing root canal before that",
+"truth": "leave_alone",
+"from": null,
+"to": null,
+"id": 36
+},
+{
+"note": "Six month chekup, no complaints",
+"truth": "free",
+"from": null,
+"to": null,
+"id": 37
+},
+{
+"note": "Fell off cycle today, doctor pushed front tooth back in, checking it tomorow",
+"truth": "leave_alone",
+"from": null,
+"to": null,
+"id": 38
+},
+{
+"note": "Face swollen since last night, can't open mouth properly, was crying on phone",
+"truth": "leave_alone",
+"from": null,
+"to": null,
+"id": 39
+},
+{
+"note": "Fever last week cancelled her cleaning, all ok now, rebooked",
+"truth": "free",
+"from": null,
+"to": null,
+"id": 40
+},
+{
+"note": "Lost her husband on Tuesday, still coming because the pain wont let her sleep",
+"truth": "leave_alone",
+"from": null,
+"to": null,
+"id": 41
+},
+{
+"note": "Came back from Dubai last week, wants teeth polishing",
+"truth": "free",
+"from": null,
+"to": null,
+"id": 42
+},
+{
+"note": "Heart patient, cardiologist stopped his blood thinner only for tomorrow's extraction",
+"truth": "leave_alone",
+"from": null,
+"to": null,
+"id": 43
+},
+{
+"note": "Drops kids 9.30, picks them up 12.30, can come only in between",
+"truth": "limit",
+"from": "09:30",
+"to": "12:30",
+"id": 44
+},
+{
+"note": "Wants to know braces cost, just consultation, retired and mostly at home",
+"truth": "free",
+"from": null,
+"to": null,
+"id": 45
+}
+]
