@@ -1,11 +1,14 @@
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import type { ModelCall, ModelResult } from "./llm";
 
 /** The small database surface the app uses, so the same SQL runs on Postgres (production) and PGlite (local, tests). */
 export interface Db {
   q<T = Record<string, unknown>>(text: string, params?: unknown[]): Promise<T[]>;
   tx<T>(fn: (db: Db) => Promise<T>): Promise<T>;
+  /** Only the evaluation sets this: it answers or counts model calls made through this database. */
+  model?: <T>(call: Omit<ModelCall<T>, "db">) => Promise<ModelResult<T>>;
 }
 
 const SCHEMA = () => readFileSync(join(process.cwd(), "db", "schema.sql"), "utf8");

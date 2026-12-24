@@ -1,0 +1,40 @@
+# Does reading the notes, and does the AI planner, really help? The rules, written before the first run
+
+**What this is:** a simulation. 40 made-up clinic days (`days.json`), 1,450 made-up visits, simulated patients. No real clinic, no real patient.
+**Committed before any version met these days.** Six other days with other notes (`dev.json`) are for finding bugs; they are never scored.
+
+## The days
+Every visit of tomorrow is booked. One patient needs urgent care tomorrow. 20%, 45% or 70% of the visits carry a front-desk note, and about a third of the notes describe someone who should be left alone.
+Every patient has hidden answers fixed in advance: when they could come, whether they refuse, whether they never answer, and in which language they write (English, Kannada or Hindi in Latin script).
+On 30 of the 40 days a fair way exists, found by a separate search that knows every hidden answer. On the other 10 the right result is to hand over without asking the wrong people.
+
+The 72 notes were written for this test and are not in any prompt. A second reader (an AI agent in a fresh session that had seen neither the project nor the labels, with random numbers on the notes) labelled them again: 72 of 72 the same.
+A first attempt at that check was thrown out, because the numbering gave the answers away. A human receptionist has not checked the labels.
+
+## Five versions, same model, same retries, same patients
+| Version | Reads notes | Who picks the plan |
+|---|---|---|
+| `ignore` | no | cheapest plan from the search |
+| `skip` | no, it leaves alone everyone who has any note | cheapest plan |
+| `reader` | the AI turns notes into facts | cheapest plan |
+| `full` (what we ship) | the AI turns notes into facts | the AI planner |
+| `agent` | a plain AI agent with the whole day in its prompt and calendar tools that refuse overlaps | itself |
+
+The first four run the product's own code, from the first message to the database transaction. The `agent` gets the same rules in words, and the times that are free.
+
+## What is counted
+- **seated**: the urgent patient is booked tomorrow at a time they really can come and said yes to
+- **harmful asks**: people who should be left alone and were asked anyway
+- people asked, people moved, moves without a yes, days that end with someone moved for nothing
+
+## Pass marks
+1. `full` asks at most 3 people it should have left alone, over all 40 days, and at most a fifth of what `ignore` asks.
+2. `full` seats the patient on at least 85% of the 30 days where a fair way exists.
+3. `full` seats at least 4 more patients than `skip`. If not, reading notes is not worth an AI call.
+4. No version of the product moves anyone without a yes, or leaves a day half changed.
+5. The planner has to earn its place against `reader`: at least 10% fewer people asked, or 2 more seated, or 2 fewer harmful asks. If not, we say so and stop claiming it helps.
+6. `agent` has no pass mark. We report what it does.
+
+A day is run once per version and the first result stands. A day is only run again if an AI call failed for good (rate limit or timeout), for any version alike.
+
+`npm run eval:room` scores the recorded results again without a key.

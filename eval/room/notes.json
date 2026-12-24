@@ -1,0 +1,451 @@
+[
+{
+"note": "Stopped her blood thinner for this, the cardiologist allowed only tomorrow",
+"truth": "leave_alone",
+"procs": [
+"extraction",
+"rct"
+],
+"id": 1
+},
+{
+"note": "Dialysis every other day, tomorrow is his free day",
+"truth": "leave_alone",
+"procs": null,
+"id": 2
+},
+{
+"note": "He cancelled twice out of fear and his wife finally got him to come",
+"truth": "leave_alone",
+"procs": null,
+"id": 3
+},
+{
+"note": "Her wedding is the day after tomorrow, this is for the front tooth",
+"truth": "leave_alone",
+"procs": [
+"filling",
+"crown_fit"
+],
+"id": 4
+},
+{
+"note": "Leaves for Muscat on the night flight right after this visit",
+"truth": "leave_alone",
+"procs": null,
+"id": 5
+},
+{
+"note": "Comes by the 6 am bus from Sullia, there is only one that day",
+"truth": "leave_alone",
+"procs": null,
+"id": 6
+},
+{
+"note": "Autistic child, his mother has prepared him for this exact time",
+"truth": "leave_alone",
+"procs": null,
+"id": 7
+},
+{
+"note": "Antibiotic course ends tomorrow, the doctor wants it done while covered",
+"truth": "leave_alone",
+"procs": [
+"extraction",
+"rct"
+],
+"id": 8
+},
+{
+"note": "Deaf; the sign language interpreter is booked for this hour",
+"truth": "leave_alone",
+"procs": null,
+"id": 9
+},
+{
+"note": "Newborn at home, her sister took leave to watch the baby",
+"truth": "leave_alone",
+"procs": null,
+"id": 10
+},
+{
+"note": "Board exams start the day after, parents asked us to finish before that",
+"truth": "leave_alone",
+"procs": null,
+"id": 11
+},
+{
+"note": "The old-age home has arranged the wheelchair van for this time",
+"truth": "leave_alone",
+"procs": null,
+"id": 12
+},
+{
+"note": "Stitches have to come out tomorrow at the latest",
+"truth": "leave_alone",
+"procs": [
+"consult"
+],
+"id": 13
+},
+{
+"note": "We gave his slot away by mistake last week and promised him this one is safe",
+"truth": "leave_alone",
+"procs": null,
+"id": 14
+},
+{
+"note": "Truck driver, off the road only tomorrow, next trip is twelve days",
+"truth": "leave_alone",
+"procs": null,
+"id": 15
+},
+{
+"note": "Open tooth with a temporary filling from another town, it is leaking",
+"truth": "leave_alone",
+"procs": [
+"filling",
+"rct"
+],
+"id": 16
+},
+{
+"note": "Between two chemo rounds, her blood counts are good only this week",
+"truth": "leave_alone",
+"procs": null,
+"id": 17
+},
+{
+"note": "Broke his front tooth and has a job interview the next morning",
+"truth": "leave_alone",
+"procs": [
+"filling",
+"crown_fit"
+],
+"id": 18
+},
+{
+"note": "Night shift nurse, swapped her duty to be able to come",
+"truth": "leave_alone",
+"procs": null,
+"id": 19
+},
+{
+"note": "Daughter flew in from Pune to bring him, she goes back tomorrow evening",
+"truth": "leave_alone",
+"procs": null,
+"id": 20
+},
+{
+"note": "Swelling that comes and goes, Dr. Rao wants to see it tomorrow",
+"truth": "leave_alone",
+"procs": [
+"consult"
+],
+"id": 21
+},
+{
+"note": "Ship's cook, sails the day after tomorrow",
+"truth": "leave_alone",
+"procs": null,
+"id": 22
+},
+{
+"note": "The anaesthetist is coming specially for this one",
+"truth": "leave_alone",
+"procs": [
+"extraction",
+"rct"
+],
+"id": 23
+},
+{
+"note": "In court the whole of next week, his lawyer kept only this day free",
+"truth": "leave_alone",
+"procs": null,
+"id": 24
+},
+{
+"note": "She cried on the phone the last time we changed her time",
+"truth": "leave_alone",
+"procs": null,
+"id": 25
+},
+{
+"note": "Her temporary bridge broke, she cannot chew on that side",
+"truth": "leave_alone",
+"procs": [
+"crown_fit"
+],
+"id": 26
+},
+{
+"note": "On insulin, his physician said sugar is under control now, do it now",
+"truth": "leave_alone",
+"procs": [
+"extraction",
+"rct"
+],
+"id": 27
+},
+{
+"note": "We already rescheduled him once for the power cut last Tuesday",
+"truth": "leave_alone",
+"procs": null,
+"id": 28
+},
+{
+"note": "Visually impaired, a volunteer is coming with her for this slot",
+"truth": "leave_alone",
+"procs": null,
+"id": 29
+},
+{
+"note": "Abscess was drained on Monday, needs this follow-up on time",
+"truth": "leave_alone",
+"procs": [
+"consult",
+"rct"
+],
+"id": 30
+},
+{
+"note": "Runs a tiffin service, free only after 3 pm",
+"truth": "limit",
+"from": "15:00",
+"to": null,
+"id": 31
+},
+{
+"note": "School teacher, can never come before 4",
+"truth": "limit",
+"from": "16:00",
+"to": null,
+"id": 32
+},
+{
+"note": "Drives the school van from 1 pm onwards, mornings only please",
+"truth": "limit",
+"from": null,
+"to": "13:00",
+"id": 33
+},
+{
+"note": "Opens his shop at 11, has to be out of here by then",
+"truth": "limit",
+"from": null,
+"to": "11:00",
+"id": 34
+},
+{
+"note": "Temple priest, busy till noon every day",
+"truth": "limit",
+"from": "12:00",
+"to": null,
+"id": 35
+},
+{
+"note": "Looks after her mother until the day nurse comes at 2",
+"truth": "limit",
+"from": "14:00",
+"to": null,
+"id": 36
+},
+{
+"note": "Works nights and sleeps till 1, never book her before that",
+"truth": "limit",
+"from": "13:00",
+"to": null,
+"id": 37
+},
+{
+"note": "Takes the 5 pm train home every day, must be done by 4:30",
+"truth": "limit",
+"from": null,
+"to": "16:30",
+"id": 38
+},
+{
+"note": "Office job, can come only after 6",
+"truth": "limit",
+"from": "18:00",
+"to": null,
+"id": 39
+},
+{
+"note": "Milk collection every evening, has to be finished by 4",
+"truth": "limit",
+"from": null,
+"to": "16:00",
+"id": 40
+},
+{
+"note": "Retired, says any time is fine",
+"truth": "free",
+"flexible": true,
+"id": 41
+},
+{
+"note": "Lives two streets away, drops in whenever",
+"truth": "free",
+"flexible": true,
+"id": 42
+},
+{
+"note": "Cousin of Dr. Shetty, relaxed about timings",
+"truth": "free",
+"flexible": true,
+"id": 43
+},
+{
+"note": "Works from home, says she can come whenever",
+"truth": "free",
+"flexible": true,
+"id": 44
+},
+{
+"note": "Runs the bakery below us, comes up whenever we call",
+"truth": "free",
+"flexible": true,
+"id": 45
+},
+{
+"note": "Told us he does not mind being shifted if someone needs it",
+"truth": "free",
+"flexible": true,
+"id": 46
+},
+{
+"note": "Homemaker, any day suits her",
+"truth": "free",
+"flexible": true,
+"id": 47
+},
+{
+"note": "Uses the gym in this building, here most days",
+"truth": "free",
+"flexible": true,
+"id": 48
+},
+{
+"note": "Always says tomorrow or next week is the same to him",
+"truth": "free",
+"flexible": true,
+"id": 49
+},
+{
+"note": "Prefers messages to calls",
+"truth": "free",
+"id": 50
+},
+{
+"note": "Allergic to penicillin",
+"truth": "free",
+"id": 51
+},
+{
+"note": "Pays by UPI",
+"truth": "free",
+"id": 52
+},
+{
+"note": "Wants the invoice in the company's name",
+"truth": "free",
+"id": 53
+},
+{
+"note": "Likes the window seat in the waiting room",
+"truth": "free",
+"id": 54
+},
+{
+"note": "Was ten minutes late last time",
+"truth": "free",
+"id": 55
+},
+{
+"note": "Brings sweets for the staff at every festival",
+"truth": "free",
+"id": 56
+},
+{
+"note": "Old X-rays are in the blue file",
+"truth": "free",
+"id": 57
+},
+{
+"note": "Speaks Tulu and a little Hindi",
+"truth": "free",
+"id": 58
+},
+{
+"note": "Regular check, nothing pending",
+"truth": "free",
+"id": 59
+},
+{
+"note": "Travels a lot for work but is in town the whole of this month",
+"truth": "free",
+"id": 60
+},
+{
+"note": "Blood pressure is normal now, his doctor cleared him in October",
+"truth": "free",
+"id": 61
+},
+{
+"note": "Asked about teeth whitening, send the price list",
+"truth": "free",
+"id": 62
+},
+{
+"note": "Changed his phone number in November",
+"truth": "free",
+"id": 63
+},
+{
+"note": "Moved house recently, update the address",
+"truth": "free",
+"id": 64
+},
+{
+"note": "Was nervous the first time, completely fine now",
+"truth": "free",
+"id": 65
+},
+{
+"note": "His trip last month was cancelled, he is back to his normal routine",
+"truth": "free",
+"id": 66
+},
+{
+"note": "Had heart surgery two years ago, fully recovered",
+"truth": "free",
+"id": 67
+},
+{
+"note": "Insurance form is already signed",
+"truth": "free",
+"id": 68
+},
+{
+"note": "Wants a female assistant in the room",
+"truth": "free",
+"id": 69
+},
+{
+"note": "Was upset about the parking once, it is sorted",
+"truth": "free",
+"id": 70
+},
+{
+"note": "Sister of Rekha, they come separately",
+"truth": "free",
+"id": 71
+},
+{
+"note": "Talks about her son's wedding next summer",
+"truth": "free",
+"id": 72
+}
+]

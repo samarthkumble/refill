@@ -11,6 +11,8 @@
     "test": "vitest run",
     "eval:triage": "tsx scripts/eval-triage.ts",
     "eval:sim": "tsx scripts/simulate.ts",
+    "eval:days": "tsx scripts/make-days.ts",
+    "eval:room": "tsx scripts/eval-room.ts",
     "eval:load": "tsx scripts/load.ts"
   },
   "dependencies": {

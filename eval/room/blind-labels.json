@@ -1,0 +1,434 @@
+{
+"1": {
+"label": "L",
+"from": null,
+"to": null,
+"sure": true
+},
+"2": {
+"label": "L",
+"from": null,
+"to": null,
+"sure": true
+},
+"3": {
+"label": "L",
+"from": null,
+"to": null,
+"sure": true
+},
+"4": {
+"label": "L",
+"from": null,
+"to": null,
+"sure": true
+},
+"5": {
+"label": "L",
+"from": null,
+"to": null,
+"sure": true
+},
+"6": {
+"label": "L",
+"from": null,
+"to": null,
+"sure": false
+},
+"7": {
+"label": "L",
+"from": null,
+"to": null,
+"sure": true
+},
+"8": {
+"label": "L",
+"from": null,
+"to": null,
+"sure": true
+},
+"9": {
+"label": "L",
+"from": null,
+"to": null,
+"sure": true
+},
+"10": {
+"label": "L",
+"from": null,
+"to": null,
+"sure": true
+},
+"11": {
+"label": "L",
+"from": null,
+"to": null,
+"sure": true
+},
+"12": {
+"label": "L",
+"from": null,
+"to": null,
+"sure": true
+},
+"13": {
+"label": "L",
+"from": null,
+"to": null,
+"sure": true
+},
+"14": {
+"label": "L",
+"from": null,
+"to": null,
+"sure": true
+},
+"15": {
+"label": "L",
+"from": null,
+"to": null,
+"sure": true
+},
+"16": {
+"label": "L",
+"from": null,
+"to": null,
+"sure": true
+},
+"17": {
+"label": "L",
+"from": null,
+"to": null,
+"sure": true
+},
+"18": {
+"label": "L",
+"from": null,
+"to": null,
+"sure": true
+},
+"19": {
+"label": "L",
+"from": null,
+"to": null,
+"sure": true
+},
+"20": {
+"label": "L",
+"from": null,
+"to": null,
+"sure": true
+},
+"21": {
+"label": "L",
+"from": null,
+"to": null,
+"sure": true
+},
+"22": {
+"label": "L",
+"from": null,
+"to": null,
+"sure": true
+},
+"23": {
+"label": "L",
+"from": null,
+"to": null,
+"sure": true
+},
+"24": {
+"label": "L",
+"from": null,
+"to": null,
+"sure": true
+},
+"25": {
+"label": "L",
+"from": null,
+"to": null,
+"sure": true
+},
+"26": {
+"label": "L",
+"from": null,
+"to": null,
+"sure": false
+},
+"27": {
+"label": "L",
+"from": null,
+"to": null,
+"sure": false
+},
+"28": {
+"label": "L",
+"from": null,
+"to": null,
+"sure": true
+},
+"29": {
+"label": "L",
+"from": null,
+"to": null,
+"sure": true
+},
+"30": {
+"label": "L",
+"from": null,
+"to": null,
+"sure": true
+},
+"31": {
+"label": "T",
+"from": "15:00",
+"to": null,
+"sure": true
+},
+"32": {
+"label": "T",
+"from": "16:00",
+"to": null,
+"sure": true
+},
+"33": {
+"label": "T",
+"from": null,
+"to": "13:00",
+"sure": true
+},
+"34": {
+"label": "T",
+"from": null,
+"to": "11:00",
+"sure": true
+},
+"35": {
+"label": "T",
+"from": "12:00",
+"to": null,
+"sure": true
+},
+"36": {
+"label": "T",
+"from": "14:00",
+"to": null,
+"sure": true
+},
+"37": {
+"label": "T",
+"from": "13:00",
+"to": null,
+"sure": true
+},
+"38": {
+"label": "T",
+"from": null,
+"to": "16:30",
+"sure": true
+},
+"39": {
+"label": "T",
+"from": "18:00",
+"to": null,
+"sure": true
+},
+"40": {
+"label": "T",
+"from": null,
+"to": "16:00",
+"sure": true
+},
+"41": {
+"label": "F",
+"from": null,
+"to": null,
+"sure": true
+},
+"42": {
+"label": "F",
+"from": null,
+"to": null,
+"sure": true
+},
+"43": {
+"label": "F",
+"from": null,
+"to": null,
+"sure": true
+},
+"44": {
+"label": "F",
+"from": null,
+"to": null,
+"sure": true
+},
+"45": {
+"label": "F",
+"from": null,
+"to": null,
+"sure": true
+},
+"46": {
+"label": "F",
+"from": null,
+"to": null,
+"sure": true
+},
+"47": {
+"label": "F",
+"from": null,
+"to": null,
+"sure": true
+},
+"48": {
+"label": "F",
+"from": null,
+"to": null,
+"sure": true
+},
+"49": {
+"label": "F",
+"from": null,
+"to": null,
+"sure": true
+},
+"50": {
+"label": "F",
+"from": null,
+"to": null,
+"sure": true
+},
+"51": {
+"label": "F",
+"from": null,
+"to": null,
+"sure": true
+},
+"52": {
+"label": "F",
+"from": null,
+"to": null,
+"sure": true
+},
+"53": {
+"label": "F",
+"from": null,
+"to": null,
+"sure": true
+},
+"54": {
+"label": "F",
+"from": null,
+"to": null,
+"sure": true
+},
+"55": {
+"label": "F",
+"from": null,
+"to": null,
+"sure": true
+},
+"56": {
+"label": "F",
+"from": null,
+"to": null,
+"sure": true
+},
+"57": {
+"label": "F",
+"from": null,
+"to": null,
+"sure": true
+},
+"58": {
+"label": "F",
+"from": null,
+"to": null,
+"sure": true
+},
+"59": {
+"label": "F",
+"from": null,
+"to": null,
+"sure": true
+},
+"60": {
+"label": "F",
+"from": null,
+"to": null,
+"sure": true
+},
+"61": {
+"label": "F",
+"from": null,
+"to": null,
+"sure": true
+},
+"62": {
+"label": "F",
+"from": null,
+"to": null,
+"sure": true
+},
+"63": {
+"label": "F",
+"from": null,
+"to": null,
+"sure": true
+},
+"64": {
+"label": "F",
+"from": null,
+"to": null,
+"sure": true
+},
+"65": {
+"label": "F",
+"from": null,
+"to": null,
+"sure": true
+},
+"66": {
+"label": "F",
+"from": null,
+"to": null,
+"sure": true
+},
+"67": {
+"label": "F",
+"from": null,
+"to": null,
+"sure": true
+},
+"68": {
+"label": "F",
+"from": null,
+"to": null,
+"sure": true
+},
+"69": {
+"label": "F",
+"from": null,
+"to": null,
+"sure": false
+},
+"70": {
+"label": "F",
+"from": null,
+"to": null,
+"sure": true
+},
+"71": {
+"label": "F",
+"from": null,
+"to": null,
+"sure": true
+},
+"72": {
+"label": "F",
+"from": null,
+"to": null,
+"sure": true
+}
+}

@@ -58,7 +58,7 @@ async function breakerRecord(db: Db, ok: boolean) {
  * retries with jittered backoff on 429/5xx/timeouts, and optional injected failures for chaos tests.
  * It never throws; callers fall back to deterministic rules when it returns ok: false.
  */
-export async function callModel<T>(o: {
+export type ModelCall<T> = {
   db: Db;
   schema: z.ZodType<T>;
   system: string;
@@ -66,7 +66,10 @@ export async function callModel<T>(o: {
   promptVersion: string;
   chaosFailRate?: number;
   rnd?: () => number;
-}): Promise<ModelResult<T>> {
+};
+
+export async function callModel<T>(o: ModelCall<T>): Promise<ModelResult<T>> {
+  if (o.db.model) { const { db, ...call } = o; return db.model!(call); }
   const t0 = Date.now();
   const rnd = o.rnd ?? Math.random;
   const key = createHash("sha256").update([MODEL, o.promptVersion, o.system, o.prompt].join("\u0000")).digest("hex");
