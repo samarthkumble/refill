@@ -487,16 +487,20 @@ describe.each(backends)("making room on %s", (_n, open) => {
       let k = await stop();
       await askAnyway(db, clinicId, k.id); await drain(db, { clinicId });
       expect((await clinicState(db, clinicId))!.cases[0].consent).toBe("asked"); // his earlier yes was for another plan
-      // he writes again after the search stopped: the button goes away, a person reads it first
+      // he writes again after the search stopped: the front desk sees it beside the button, and he is asked again anyway
       let d = await createFullClinic(db); clinicId = d.clinicId; ids = d.ids;
       k = await stop();
-      await say("Arjun Kamath", "No, forget it. I am going to another dentist");
+      await say("Arjun Kamath", "No, forget it");
+      expect((await clinicState(db, clinicId))!.cases[0].wroteAfter).toBe("No, forget it");
+      // danger: from here on a person calls, no search
+      await say("Arjun Kamath", "I cannot breathe");
       expect((await askAnyway(db, clinicId, k.id)).result).toBe("closed");
       // he was booked some other way meanwhile
       d = await createFullClinic(db); clinicId = d.clinicId; ids = d.ids;
       k = await stop();
       await db.q("update appointments set patient_id = $1 where id = (select a.id from appointments a join patients p on p.id = a.patient_id where a.clinic_id = $2 and p.name = 'Asha Kamath' and a.status = 'booked')", [ids["Arjun Kamath"], clinicId]);
-      expect((await clinicState(db, clinicId))!.cases[0].lastResort).toBeNull();
+      const now = (await clinicState(db, clinicId))!.cases[0];
+      expect(now.lastResort).toBeNull(); expect(now.visitAt).toBeTruthy();
       await expect(askAnyway(db, clinicId, k.id)).rejects.toThrow("already");
     });
 

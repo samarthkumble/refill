@@ -159,6 +159,7 @@ function Guide({ s, k, up, onStart, onOpen, onPhones }: { s: S; k: Case | undefi
     : k.status === "asking" && up ? [`You are ${n}.`, up.id === k.patientId ? `The clinic can see you ${at}${k.asks.length ? ", if others agree" : ""}. Does it suit you?` : `The clinic asks if you can come ${at} instead.`, `Answer as ${n}`, () => onOpen(up.id)]
     : k.status === "approval" ? [`You are ${k.dentist ?? "the dentist"}.`, k.asks.length ? "Everyone has said yes. The last word is yours." : `${first(k.patient)} has said yes. The last word is yours.`]
     : k.gone ? ["Finished.", `${first(k.patient)}'s visit was cancelled or changed.`]
+    : k.visitAt ? ["Finished.", `${first(k.patient)} got a free time after all.`]
     : k.status === "failed" && k.lastResort ? ["You are the front desk.", "The notes leave no way. You decide."]
     : k.status === "done" ? k.code === "emergency" ? ["Nobody had to move.", "When this slot is taken too, Refill asks people to move."] : ["That is the whole idea.", "Try again, and answer “I can only come after 5” as Arjun."]
     : OPEN_CASE.includes(k.status) ? ["Refill is working.", "Nothing for you to do."] : ["Finished.", "Nobody was moved."];
@@ -212,12 +213,13 @@ function Decision({ s, k, onOpen, onApprove, onStop, onDesk, onAnyway }: { s: S;
     : k.status === "approval" ? [`Give ${n} ${time}?`, slot ? `The emergency slot, ${long}, with ${k.dentist}. Nobody has to move.` : `A ${treatment}, ${long}, with ${k.dentist}. ${inPlan.length ? `${and(names("agreed"))} agreed to move.` : "Nobody has to move."}`]
     : k.gone ? [`${n} no longer has ${time}.`, "The visit was cancelled or changed after it was booked."]
     : k.status === "done" ? [`${n} will be seen at ${time}.`, slot ? "In the slot kept for emergencies. Nobody had to move, and the treatment itself stays on the waitlist." : `One more ${treatment} in a day that was full.`]
+    : k.visitAt ? [`${n} has a visit now.`, `${day(k.visitAt)}, in a time that became free. Nobody was asked to move for it.`]
     : last ? [`The notes leave no way. Ask ${lastNames}?`, `${last.some((x) => x.unread) ? `The AI could not read ${last.length > 1 ? "their notes" : "this note"}, so it left ${last.length > 1 ? "them" : "the visit"} alone.` : `The AI left ${last.length > 1 ? "these visits" : "this visit"} alone because of the front desk's ${last.length > 1 ? "notes" : "note"}.`} It is the smallest change left${also ? `, and ${also} would be asked too` : ""}.`]
     : k.status === "failed" ? [`No slot found for ${n}.`, "The front desk has been asked to call. Nobody's visit changed."]
     : ["The day stays as it was.", `Nobody's visit changed. The front desk has been asked to call ${n}.`];
   const open = OPEN_CASE.includes(k.status);
   const row = (key: string, pid: string, name: string, what: ReactNode, status: string, quote?: string, apt?: string) => (
-    <li key={key} className={`ask ${status}`}><button onClick={() => onOpen(pid)}><b>{name}</b><span>{what}</span><em>{["agreed", "yes", "moved", "booked"].includes(status) && <Tick />}{SAID[status]}</em>{quote && <q>{quote}</q>}</button>{apt && <button className="fix" onClick={() => press(() => onDesk(apt, false))} disabled={busy}>Don&apos;t ask {name}</button>}</li>
+    <li key={key} className={`ask ${status}`}><button onClick={() => onOpen(pid)}><b>{name}</b><span>{what}</span><em>{["agreed", "yes", "moved", "booked"].includes(status) && <Tick />}{SAID[status]}</em>{quote && <q>{quote}</q>}</button>{apt && <button className="fix" onClick={() => press(() => onDesk(apt, false))} disabled={busy}>{k.status === "approval" ? "Don't move" : "Don't ask"} {name}</button>}</li>
   );
   return (
     <section className={`decide d-${k.gone ? "gone" : k.status}`} aria-live="polite">
@@ -227,9 +229,9 @@ function Decision({ s, k, onOpen, onApprove, onStop, onDesk, onAnyway }: { s: S;
         ? <>The AI could not read the front desk&apos;s notes, so {byAI.length === 1 ? "the one person" : `all ${byAI.length} people`} with a note {byAI.length === 1 ? "is" : "are"} left alone.</>
         : <>The AI read the front desk&apos;s notes and left {byAI.length} {byAI.length === 1 ? "person" : "people"} alone. {first(byAI[0].patient)}, for example: {byAI[0].leave}.</>}</p>}
       {last && <>
-        <dl className="facts">{last.map((x) => <div key={x.id}><dt>{x.name}&apos;s note</dt><dd>{x.note || "none"}</dd></div>)}</dl>
+        <dl className="facts">{k.wroteAfter && <div><dt>{n} wrote since</dt><dd>{k.wroteAfter}</dd></div>}{last.map((x) => <div key={x.id}><dt>{x.name}&apos;s note</dt><dd>{x.note || "none"}</dd></div>)}</dl>
         <div className="act"><button className="btn ink big" disabled={busy} onClick={() => press(onAnyway)}>Ask {lastNames} anyway</button></div>
-        <p className="hint">Or call {n}. Nobody&apos;s visit has changed, and everyone can still say no.</p>
+        <p className="hint">{k.wroteAfter ? `Read what ${n} wrote first, or call.` : `Or call ${n}.`} Nobody&apos;s visit has changed, and everyone can still say no.</p>
       </>}
       {k.status === "approval" && <dl className="facts"><div><dt>{n} wrote</dt><dd>{k.words}</dd></div>{listed && <div><dt>On the waitlist</dt><dd>{listed}</dd></div>}</dl>}
       {k.status === "approval" && <>
@@ -241,7 +243,7 @@ function Decision({ s, k, onOpen, onApprove, onStop, onDesk, onAnyway }: { s: S;
       </>}
       {k.start && !k.gone && (open || k.status === "done") && <ul className="asks">
         {row("u", k.patientId, n, <>{k.status === "done" ? "gets" : "offered"} <strong>{day(k.start)}</strong></>, k.status === "done" ? "booked" : k.consent === "yes" ? "yes" : "asked")}
-        {inPlan.map((a) => row(a.id, a.patientId, first(a.patient), <>{day(a.was)} <i aria-label="to">→</i> <strong>{day(a.start)}</strong></>, a.status, undefined, k.status === "asking" ? a.appointmentId : undefined))}
+        {inPlan.map((a) => row(a.id, a.patientId, first(a.patient), <>{day(a.was)} <i aria-label="to">→</i> <strong>{day(a.start)}</strong></>, a.status, undefined, k.status === "asking" || k.status === "approval" ? a.appointmentId : undefined))}
         {out.map((a) => row(a.id, a.patientId, first(a.patient), <>keeps {day(a.was)}</>, a.status === "withdrawn" && kept.some((v) => v.desk && v.id === a.appointmentId) ? "ruled" : a.status, said(a.patientId, a.sentAt)))}
       </ul>}
       {k.status === "done" && !k.gone && <dl className="result">{slot ? <div><dt>{k.minutes} min</dt><dd>to ease the pain</dd></div> : <div><dt>{inr(k.price)}</dt><dd>of treatment added, at demo prices</dd></div>}<div><dt>{inPlan.length}</dt><dd>{inPlan.length === 1 ? "visit" : "visits"} moved{inPlan.length ? ", each with a yes" : ""}</dd></div><div><dt>0</dt><dd>visits cancelled, 0 phone calls</dd></div></dl>}

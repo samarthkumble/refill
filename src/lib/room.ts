@@ -146,6 +146,7 @@ export async function wakeCases(t: Db, clinicId: string, why: string, except: st
 /** A danger sign is never a scheduling question: hospital first, and a person calls. */
 export async function emergency(db: Db, c: Clinic, p: Patient, sign: string, gloss: string, source: string, ms?: number) {
   await send(db, c, p, "emergency");
+  await db.q("update cases set last_resort = null where patient_id = $1 and status = 'failed' and last_resort is not null", [p.id]); // from here on a person calls, no search
   await say(db, { clinic_id: c.id, id: "" }, "supervisor", "emergency", `Front desk, call ${first(p.name)} now: ${sign.replace("_", " ")} (${gloss}). Told to go to hospital; nothing was booked`, { source }, ms);
 }
 

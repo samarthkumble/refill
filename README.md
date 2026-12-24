@@ -16,7 +16,7 @@ Refill is an AI assistant for the front desk of a small dental clinic. When some
 2. **You are Arjun.** Send his message. The AI reads the front desk's notes, leaves some people alone (Mohan flies back to Dubai that night) and asks others.
 3. **Answer as the people who were asked.** Type anything you like. Try *ok but only tomorrow itself, after 6*: the plan no longer works, so it makes a new one.
 4. **You are Dr. Rao.** Say yes, and everyone moves at the same moment. Say no, and nobody does.
-5. **You are the front desk.** The AI's reading of a note is only a suggestion. Press *Fine to ask* or *Don't ask* beside a name to correct it; a question that is already out is taken back.
+5. **You are the front desk.** The AI's reading of a note is only a suggestion. Press *Fine to ask* or *Don't ask* beside a name to correct it; a question that is already out is taken back, and even after a yes there is *Don't move*.
 6. Start again, and answer as Arjun *I can only come after 5*. No way is left that respects the notes, so Refill names whom the smallest change would ask, shows the note, and lets the front desk decide.
 7. At the end press **Try an emergency slot**: the same day in a clinic that keeps 10:00 free for patients in pain. Refill uses it first, and nobody has to move.
 8. Under **More of the clinic**, set 90% of the AI calls to fail before you send Arjun's message. Notes nobody could read protect their patients, and only a plain yes counts.

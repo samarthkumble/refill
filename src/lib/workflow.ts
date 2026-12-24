@@ -408,8 +408,6 @@ async function handleInbound(db: Db, messageId: string) {
   if (!m) return;
   const c = await getClinic(db, m.clinic_id);
   const p = await getPatient(db, m.patient_id);
-  // Whatever they write now, the front desk should read it before anyone picks a stopped search up again.
-  await db.q("update cases set last_resort = null where patient_id = $1 and status = 'failed' and last_resort is not null", [p.id]);
   // The offer this message can be answering: the latest one sent BEFORE the message arrived, whatever its state now.
   // A "yes" typed before a newer offer reached the phone must not accept that newer offer.
   const [offer] = await db.q<{ id: string; start: Date; pname: string; dentist: string; status: string }>(
