@@ -239,7 +239,7 @@ export async function think(db: Db, caseId: string) {
     if (a.tool === "ask_patients") {
       const i = Number(/^P(\d+)$/i.exec(a.plan?.trim() ?? "")?.[1] ?? 0) - 1;
       if (!plans[i]) { log.push(`ask_patients ${a.plan ?? ""} → refused: there is no such plan`); continue; }
-      a.why = a.why.replace(/^\W*(this |the )?plan( P\d+)?\b\W*/i, "").replace(/\bP\d+\b/g, "this plan").replace(/^./, (x) => x.toUpperCase()); // people do not know our plan names
+      a.why = a.why.replace(/^\W*(this |the )?plan( P?\d+)?\b\W*/i, "").replace(/\bP\d+\b/g, "this plan").replace(/^./, (x) => x.toUpperCase()); // people do not know our plan names
       chosen = plans[i]; why = a.why;
       await say(db, s, "planner", "tool", `Picked way ${i + 1} of ${plans.length}: ${a.why}`, { source: "model", tool: a.tool }, r.ms);
     } else if (a.tool === "search_again") {
