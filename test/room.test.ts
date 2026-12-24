@@ -458,6 +458,7 @@ describe.each(backends)("making room on %s", (_n, open) => {
       }
       const k = (await clinicState(db, clinicId))!.cases[0];
       expect(k.status).toBe("failed");
+      expect(k.code).toBe("rct");
       expect(k.lastResort!.length).toBeGreaterThan(0);
       const before = await visits();
       expect((await askAnyway(db, clinicId, k.id)).result).toBe("asking");

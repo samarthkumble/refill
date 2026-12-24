@@ -383,7 +383,7 @@ async function giveUp(db: Db, s: Case, why: string, facts?: Facts, who: { id: st
     const cur = await getCase(t, s.id, true);
     if (cur.version !== s.version || !["planning", "asking"].includes(cur.status)) return;
     await close(t, cur, "failed", facts);
-    await t.q("update cases set last_resort = $2 where id = $1", [s.id, who.length ? JSON.stringify(who) : null]);
+    await t.q("update cases set last_resort = $2, procedure_code = $3 where id = $1", [s.id, who.length ? JSON.stringify(who) : null, await treatment(t, cur)]);
     const c = await getClinic(t, s.clinic_id), p = await getPatient(t, s.patient_id);
     await send(t, c, p, "urgent_no");
     await say(t, s, "supervisor", "failed", `Front desk, please call ${first(p.name)}: ${why}. Nobody's booking changed`);

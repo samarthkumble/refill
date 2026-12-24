@@ -160,7 +160,7 @@ function Guide({ s, k, up, onStart, onOpen, onPhones }: { s: S; k: Case | undefi
     : k.status === "approval" ? [`You are ${k.dentist ?? "the dentist"}.`, k.asks.length ? "Everyone has said yes. The last word is yours." : `${first(k.patient)} has said yes. The last word is yours.`]
     : k.gone ? ["Finished.", `${first(k.patient)}'s visit was cancelled or changed.`]
     : k.status === "failed" && k.lastResort ? ["You are the front desk.", "The notes leave no other way. You decide."]
-    : k.status === "done" ? k.code === "emergency" ? ["Nobody had to move.", "When this slot is taken too, Refill asks people to move."] : ["That is the whole idea.", "Try it once more, but let someone answer “only after 6”: it has to plan again."]
+    : k.status === "done" ? k.code === "emergency" ? ["Nobody had to move.", "When this slot is taken too, Refill asks people to move."] : ["That is the whole idea.", "Try again, and answer “I can only come after 5” as Arjun."]
     : OPEN_CASE.includes(k.status) ? ["Refill is working.", "Nothing for you to do."] : ["Finished.", "Nobody was moved."];
   return (
     <div className="guide" role="status">
