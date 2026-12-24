@@ -164,6 +164,8 @@ create index if not exists trace_clinic_idx on trace (clinic_id, id);
 -- Making room: an urgent patient on a full day. The planner agent asks people to move; nothing moves until all agree.
 alter table appointments add column if not exists note text not null default '';      -- what the front desk knows about this visit
 alter table appointments add column if not exists moved_at timestamptz;              -- moved once already for someone else: not asked again
+alter table appointments add column if not exists note_read jsonb;                  -- the note as facts, read once: {leave, because, limits}
+alter table appointments add column if not exists urgent boolean not null default false; -- room was made for this visit: never moved again
 alter table clinics add column if not exists closed_on date[] not null default '{}'; -- holidays: nobody is moved to or seen on these days
 alter table dentists add column if not exists does text[];                           -- treatments this dentist does; null = all
 
@@ -184,6 +186,11 @@ create table if not exists cases (
   created_at timestamptz not null default now(),
   closed_at timestamptz
 );
+-- the patient in pain has a say too: the time we asked them about, and whether they said yes to it
+alter table cases add column if not exists consent text not null default 'none' check (consent in ('none', 'asked', 'yes'));
+alter table cases add column if not exists consent_at timestamptz;
+alter table cases add column if not exists consent_start timestamptz;
+alter table cases add column if not exists consent_dentist uuid;
 create index if not exists cases_clinic_idx on cases (clinic_id, status);
 create unique index if not exists cases_one_per_patient on cases (patient_id) where (status in ('planning', 'asking', 'approval'));
 

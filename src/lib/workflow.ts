@@ -7,7 +7,7 @@ import { claim, enqueue, fail, finish, type Job } from "./queue";
 import { addMin, at, fmtDay, fmtTime, local, toMin, type Lang } from "./time";
 import { detectLang, LANG_NAME } from "./lang";
 import { triage, type Intent } from "./triage";
-import { askFor, handleAskReply, helpInPain, think, timeoutAsk, wakeCases } from "./room";
+import { askFor, handleAskReply, handleUrgentReply, helpInPain, think, timeoutAsk, timeoutConsent, wakeCases } from "./room";
 
 // ---------------------------------------------------------------- rows
 
@@ -128,7 +128,7 @@ export async function markNoShow(db: Db, clinicId: string, appointmentId: string
 
 // ---------------------------------------------------------------- waves
 
-function inQuietHours(c: Clinic, now: Date) {
+export function inQuietHours(c: Clinic, now: Date) {
   if (!c.quiet_from || !c.quiet_to) return null;
   const m = toMin(local(now, c.tz).hhmm), f = toMin(c.quiet_from.slice(0, 5)), to = toMin(c.quiet_to.slice(0, 5));
   const quiet = f > to ? m >= f || m < to : m >= f && m < to;
@@ -424,6 +424,9 @@ async function handleInbound(db: Db, messageId: string) {
   const ask = await askFor(db, p.id, m.created_at);
   if (ask && (!offer || offer.status !== "sent") && await handleAskReply(db, c, p, ask, m.body)) return;
 
+  // The patient in pain is asked too: does the time we found suit them?
+  if ((!offer || offer.status !== "sent") && await handleUrgentReply(db, c, p, m.body, m.created_at)) return;
+
   const r = await triage(db, m.body, { offer: describe(offer), booking: describe(booking) }, c.chaos_llm_fail_rate);
   const it: Intent = r.intent;
   await trace(db, { clinicId: c.id, actor: "triage", kind: "intent", ms: r.meta.ms,
@@ -473,6 +476,7 @@ async function run(db: Db, job: Job) {
     case "next_wave": return nextWave(db, pl.openingId, pl.wave);
     case "close": return closeOpening(db, pl.openingId, pl.why ?? "timer");
     case "think": return think(db, pl.caseId);
+    case "consent_timeout": return timeoutConsent(db, pl.caseId, pl.start);
     case "ask_timeout": return timeoutAsk(db, pl.askId);
     case "deliver": {
       const c = job.clinic_id ? await getClinic(db, job.clinic_id) : null;

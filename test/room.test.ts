@@ -37,22 +37,19 @@ const theCase = async () => (await db.q<{ id: string; status: string; plan: { ur
 const asked = async () => (await db.q<{ name: string; status: string }>("select p.name, k.status from asks k join patients p on p.id = k.patient_id join cases s on s.id = k.case_id where s.clinic_id = $1 order by k.sent_at, p.name", [clinicId])).map((r) => `${r.name.split(" ")[0]} ${r.status}`);
 const visits = () => db.q<{ name: string; start: Date; dentist_id: string }>("select p.name, lower(a.during) as start, a.dentist_id from appointments a join patients p on p.id = a.patient_id where a.clinic_id = $1 and a.status = 'booked' order by p.name, 2", [clinicId]);
 
-/** A planner that leaves out everyone with a note except those listed, then asks with the best plan. */
+/** Reads every note as "leave alone" except the people listed, and always takes the first plan. */
 const planner = (okNotes: string[] = ["Kavya", "Farhan"]): Script => (prompt, v) => {
-  if (v.startsWith("need")) return { pain: /pain|hurt/.test(prompt), danger: /breathe/.test(prompt) ? "breathing" : "none", late_minutes: /late/.test(prompt) ? 20 : null, gloss: "x" };
+  if (v.startsWith("need")) return { pain: /pain|hurt/.test(prompt), danger: "none", from: /after 5/.test(prompt) ? "17:00" : null, to: null, late_minutes: /late/.test(prompt) ? 20 : null, gloss: "x" };
+  if (v.startsWith("notes")) return { notes: [...prompt.matchAll(/^(B\d+) \| (\w+),/gm)].map((m) => ({ booking: m[1], leave_alone: !okNotes.includes(m[2]), because: "note", days: [], from: null, to: null })) };
   if (v.startsWith("move-reply")) {
     const t = /Reply: """([\s\S]*)"""/.exec(prompt)![1];
-    const base = { from: null, to: null, days: [], unmet: false, confidence: 0.95, gloss: "x" };
-    if (/after 6/.test(t)) return { ...base, answer: "conditional", from: "18:00", days: /tomorrow/.test(t) ? [/(\d{4}-\d{2}-\d{2}) = /g.exec(prompt.slice(prompt.indexOf(",", prompt.indexOf("Dates:"))))![1]] : [] };
+    const base = { from: null, to: null, days: [], unmet: false, danger: "none", confidence: 0.95, gloss: "x" };
+    if (/after 6|after 4/.test(t)) return { ...base, answer: "conditional", from: /after 6/.test(t) ? "18:00" : "16:00", days: /tomorrow/.test(t) ? [/(\d{4}-\d{2}-\d{2}) = /g.exec(prompt.slice(prompt.indexOf(",", prompt.indexOf("Dates:"))))![1]] : [] };
     if (/discount/.test(t)) return { ...base, answer: "conditional", unmet: true };
     if (/why/.test(t)) return { ...base, answer: "question" };
     return { ...base, answer: /cancel/.test(t) ? "cancel" : /^no/.test(t) ? "no" : /yes/.test(t) ? "yes" : "other" };
   }
-  if (v.startsWith("planner")) {
-    if (/P1:/.test(prompt.slice(prompt.indexOf("SO FAR")))) return { why: "best plan", tool: "ask_patients", avoid: [], limits: [], plan: "P1" };
-    const avoid = [...prompt.matchAll(/^(B\d+) \|.*?\| (\w+) \| [^|]+\| can be asked \| note:/gm)].filter((m) => !okNotes.includes(m[2])).map((m) => ({ booking: m[1], because: "note" }));
-    return { why: "search", tool: "find_plans", avoid, limits: [], plan: null };
-  }
+  if (v.startsWith("planner")) return { why: "fewest people", tool: "ask_patients", plan: "P1", avoid: [] };
   return null;
 };
 const PAIN = "My tooth is hurting badly since last night, I could not sleep. Any time tomorrow please";
@@ -69,7 +66,9 @@ describe.each(backends)("making room on %s", (_n, open) => {
     const before = await visits();
     await say("Arjun Kamath", PAIN);
     expect(await asked()).toEqual(["Kavya sent", "Nisha sent"]);
-    expect(await last("Arjun Kamath")).toBe("urgent_wait");
+    expect(await last("Arjun Kamath")).toBe("urgent_ask");
+    await say("Arjun Kamath", "yes please");
+    expect(await last("Arjun Kamath")).toBe("urgent_wait"); // his time is not confirmed yet
     await say("Kavya Hegde", "yes no problem");
     expect((await theCase()).status).toBe("asking");
     expect((await approveCase(db, clinicId, (await theCase()).id)).result).toBe("not_ready");
@@ -89,7 +88,7 @@ describe.each(backends)("making room on %s", (_n, open) => {
   });
 
   it("a condition becomes a rule: 'only tomorrow, after 6' is solved with a chain", async () => {
-    await say("Arjun Kamath", PAIN);
+    await say("Arjun Kamath", PAIN); await say("Arjun Kamath", "yes");
     await say("Kavya Hegde", "yes");
     await say("Nisha Prabhu", "ok but only tomorrow itself, after 6");
     expect(await last("Nisha Prabhu")).toBe("move_ask"); // asked again, for a time that fits
@@ -128,15 +127,89 @@ describe.each(backends)("making room on %s", (_n, open) => {
   it("the planner cannot hand the patient over while a legal plan exists, or use a plan that does not exist", async () => {
     let n = 0;
     const base = planner();
-    script = (p, v) => v.startsWith("planner") ? [{ why: "easier", tool: "give_to_front_desk", avoid: [], limits: [], plan: null }, { why: "x", tool: "ask_patients", avoid: [], limits: [], plan: "P9" }][n++] ?? base(p, v) : base(p, v);
+    script = (p, v) => v.startsWith("planner") ? [{ why: "easier", tool: "give_to_front_desk", avoid: [], plan: null }, { why: "x", tool: "ask_patients", avoid: [], plan: "P9" }][n++] ?? base(p, v) : base(p, v);
     await say("Arjun Kamath", PAIN);
     expect((await theCase()).status).toBe("asking");
     const [r] = await db.q<{ n: number }>("select count(*)::int as n from trace where clinic_id = $1 and kind = 'refused'", [clinicId]);
     expect(r.n).toBe(1);
   });
 
-  it("a change of mind before the dentist approves is respected", async () => {
+  it("a planner that only makes useless calls still cannot get a protected person asked", async () => {
+    const base = planner();
+    script = (p, v) => v.startsWith("planner") ? { why: "x", tool: "ask_patients", avoid: [], plan: "nonsense" } : base(p, v);
     await say("Arjun Kamath", PAIN);
+    expect(await asked()).toEqual(["Kavya sent", "Nisha sent"]);
+  });
+
+  it("notes the model did not answer for protect their patient", async () => {
+    const base = planner();
+    script = (p, v) => v.startsWith("notes") ? { notes: [] } : base(p, v);
+    await say("Arjun Kamath", PAIN);
+    const noted = await db.q<{ note: string }>("select a.note from asks k join appointments a on a.id = k.appointment_id join cases s on s.id = k.case_id where s.clinic_id = $1", [clinicId]);
+    expect(noted.length).toBeGreaterThan(0);
+    expect(noted.every((x) => x.note === "")).toBe(true);
+  });
+
+  it("the patient in pain is asked too: 'only after 5 pm' is respected, and another time is found if it does not suit", async () => {
+    await say("Rahul Verma", "my tooth hurts a lot, but I can only come after 5 pm");
+    const hour = async () => Number(new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Kolkata", hour: "2-digit", hourCycle: "h23" }).format((await db.q<{ s: Date }>("select consent_start as s from cases where clinic_id = $1", [clinicId]))[0].s));
+    expect(await hour()).toBeGreaterThanOrEqual(17);
+    expect(await last("Rahul Verma")).toBe("urgent_ask");
+    const first = (await theCase()).plan.urgent.start;
+    await say("Rahul Verma", "no that does not work");
+    expect((await theCase()).plan.urgent.start).not.toBe(first);
+  });
+
+  it("nothing is approved until the patient in pain has said yes, and their old visit stays until then", async () => {
+    await say("Arjun Kamath", PAIN);
+    await say("Kavya Hegde", "yes"); await say("Nisha Prabhu", "yes");
+    expect((await theCase()).status).toBe("asking");
+    expect((await approveCase(db, clinicId, (await theCase()).id)).result).toBe("not_ready");
+    await say("Arjun Kamath", "yes");
+    expect((await theCase()).status).toBe("approval");
+  });
+
+  it("someone we asked who describes an emergency is sent to hospital, not asked again, even if the model misses it", async () => {
+    await say("Arjun Kamath", PAIN);
+    await say("Kavya Hegde", "sorry I cannot swallow since morning");
+    expect(await last("Kavya Hegde")).toBe("emergency");
+    expect(await asked()).toContain("Kavya declined");
+  });
+
+  it("a no is remembered: a second urgent patient does not lead to the same person being asked again", async () => {
+    script = planner([]);
+    await say("Arjun Kamath", PAIN);
+    await say("Nisha Prabhu", "no");
+    await declineCase(db, clinicId, (await theCase()).id);
+    await say("Meena D'Souza", "my tooth hurts so much, please tomorrow");
+    await drain(db, { clinicId });
+    const again = await db.q("select 1 from asks where patient_id = $1", [ids["Nisha Prabhu"]]);
+    expect(again).toHaveLength(1);
+  });
+
+  it("the visit we made room for is never moved for the next urgent patient", async () => {
+    await say("Arjun Kamath", PAIN); await say("Arjun Kamath", "yes"); await say("Kavya Hegde", "yes"); await say("Nisha Prabhu", "yes");
+    await approveCase(db, clinicId, (await theCase()).id);
+    const [a] = await db.q<{ urgent: boolean }>("select urgent from appointments where patient_id = $1 and status = 'booked'", [ids["Arjun Kamath"]]);
+    expect(a.urgent).toBe(true);
+  });
+
+  it("in quiet hours nobody is messaged except the patient who wrote", async () => {
+    await db.q("update clinics set quiet_from = '00:00', quiet_to = '23:59' where id = $1", [clinicId]);
+    await say("Arjun Kamath", PAIN);
+    expect(await last("Arjun Kamath")).toBe("urgent_night");
+    expect(await asked()).toEqual([]);
+  });
+
+  it("we never tell the people we ask what is wrong with the other patient", async () => {
+    await say("Arjun Kamath", PAIN);
+    const out = await db.q<{ body: string }>("select body from messages where clinic_id = $1 and direction = 'out' and patient_id <> $2", [clinicId, ids["Arjun Kamath"]]);
+    expect(out.length).toBeGreaterThan(0);
+    for (const m of out) expect(m.body).not.toMatch(/pain|Arjun|root canal|tooth|ನೋವ/i);
+  });
+
+  it("a change of mind before the dentist approves is respected", async () => {
+    await say("Arjun Kamath", PAIN); await say("Arjun Kamath", "yes");
     await say("Kavya Hegde", "yes"); await say("Nisha Prabhu", "yes");
     expect((await theCase()).status).toBe("approval");
     await say("Nisha Prabhu", "no wait, I cannot");
@@ -145,7 +218,7 @@ describe.each(backends)("making room on %s", (_n, open) => {
   });
 
   it("if a promised time is taken before approval, nothing moves and it plans again", async () => {
-    await say("Arjun Kamath", PAIN);
+    await say("Arjun Kamath", PAIN); await say("Arjun Kamath", "yes");
     await say("Kavya Hegde", "yes"); await say("Nisha Prabhu", "yes");
     const s = await theCase(), before = await visits();
     const [k] = await db.q<{ dentist_id: string; during: string }>("select dentist_id, lower(during)::text as during from asks where patient_id = $1 and status = 'agreed'", [ids["Kavya Hegde"]]);
@@ -162,6 +235,8 @@ describe.each(backends)("making room on %s", (_n, open) => {
     const [a] = await db.q<{ id: string }>("select id from appointments where patient_id = $1", [ids["Shreya Rao"]]); // a root canal hour with Dr. Rao
     await cancelAppointment(db, clinicId, a.id);
     await drain(db, { clinicId });
+    expect(await last("Arjun Kamath")).toBe("urgent_free");
+    await say("Arjun Kamath", "yes");
     const s = await theCase();
     expect(s.status).toBe("approval");
     expect(s.plan.moves).toEqual([]);
@@ -201,7 +276,7 @@ describe.skipIf(!PG_URL)("making room: races on real Postgres", () => {
     db = await backends[1][1]();
     script = planner();
     const d = await createFullClinic(db); clinicId = d.clinicId; ids = d.ids;
-    await say("Arjun Kamath", PAIN); await say("Kavya Hegde", "yes"); await say("Nisha Prabhu", "yes");
+    await say("Arjun Kamath", PAIN); await say("Arjun Kamath", "yes"); await say("Kavya Hegde", "yes"); await say("Nisha Prabhu", "yes");
     const id = (await theCase()).id;
     const r = await Promise.all(Array.from({ length: 50 }, () => approveCase(db, clinicId, id)));
     expect(r.filter((x) => x.result === "done")).toHaveLength(1);
@@ -214,7 +289,7 @@ describe.skipIf(!PG_URL)("making room: races on real Postgres", () => {
     let moved = 0, stopped = 0;
     for (let i = 0; i < 20; i++) {
       const d = await createFullClinic(db); clinicId = d.clinicId; ids = d.ids;
-      await say("Arjun Kamath", PAIN); await say("Kavya Hegde", "yes"); await say("Nisha Prabhu", "yes");
+      await say("Arjun Kamath", PAIN); await say("Arjun Kamath", "yes"); await say("Kavya Hegde", "yes"); await say("Nisha Prabhu", "yes");
       const before = await visits(), id = (await theCase()).id;
       const [k] = await db.q<{ dentist_id: string; at: string }>("select dentist_id, lower(during)::text as at from asks where patient_id = $1 and status = 'agreed'", [ids["Nisha Prabhu"]]);
       const [ap] = await Promise.allSettled([approveCase(db, clinicId, id),

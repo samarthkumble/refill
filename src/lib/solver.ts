@@ -10,14 +10,18 @@ export type RoomDentist = { id: string; name: string; does: string[] | null }; /
 export type Booking = {
   id: string; patientId: string; name: string; dentistId: string; code: string; proc: string;
   start: Date; end: Date; note: string; travelMin: number; fixed: string | null; // why it may not be moved, or null
+  leave?: string | null; noteLimits?: Limit[];             // what the front desk's note means, read once and kept as facts
 };
 export type Limit = { days?: string[]; from?: string; to?: string }; // dates "YYYY-MM-DD" and clinic times "HH:MM"
-export type Need = { patientId: string; code: string; minutes: number; dentistId: string | null; earliest: Date; latest: Date };
+export type Need = { patientId: string; code: string; minutes: number; dentistId: string | null; earliest: Date; latest: Date;
+  limits?: Limit[]; windows?: { days: number[]; from: string; to: string }[]; // when they can come: every limit holds, any window will do
+  notAt?: number[]; prefer?: { dentistId: string; start: Date } | null };      // times they turned down; the time they said yes to
 export type World = {
   now: Date; tz: string; open: string; close: string; days: string[]; // clinic-local dates we may use
   dentists: RoomDentist[]; bookings: Booking[]; holds: { dentistId: string; start: Date; end: Date }[];
 };
-export type Facts = { refused: string[]; avoid: string[]; limits: Record<string, Limit[]> }; // keyed by booking id
+export type Facts = { refused: string[]; avoid: string[]; limits: Record<string, Limit[]>; // keyed by booking id
+  need?: Limit[]; notAt?: string[] };                                                     // what the urgent patient told us
 export type Move = { bookingId: string; dentistId: string; start: Date; end: Date };
 export type Plan = { urgent: { dentistId: string; start: Date; end: Date }; moves: Move[]; cost: number };
 
@@ -43,6 +47,16 @@ function fits(limits: Limit[] | undefined, start: Date, end: Date, tz: string) {
   const s = local(start, tz), e = local(end, tz);
   // every limit a person has given must hold
   return limits.every((l) => (!l.days?.length || l.days.includes(s.date)) && (!l.from || toMin(s.hhmm) >= toMin(l.from)) && (!l.to || toMin(e.hhmm) <= toMin(l.to)));
+}
+
+const limitsOf = (b: Booking, f: Facts) => [...(f.limits[b.id] ?? []), ...(b.noteLimits ?? [])];
+
+/** Can the urgent patient come then? Their words, their waitlist entry and what they already turned down all count. */
+function suits(n: Need, start: Date, end: Date, tz: string) {
+  if (n.notAt?.includes(start.getTime()) || !fits(n.limits, start, end, tz)) return false;
+  if (!n.windows?.length) return true;
+  const s = local(start, tz), e = local(end, tz);
+  return n.windows.some((w) => w.days.includes(s.isoDay) && toMin(w.from) <= toMin(s.hhmm) && toMin(e.hhmm) <= toMin(w.to));
 }
 
 type Slot = { dentistId: string; start: Date; end: Date };
@@ -74,7 +88,7 @@ export function solve(w: World, need: Need, facts: Facts, o: { agreed?: Move[]; 
   const byId = new Map(w.bookings.map((b) => [b.id, b]));
   const agreed = new Map((o.agreed ?? []).map((m) => [m.bookingId, m]));
   const blocked = new Set([...facts.refused, ...facts.avoid]);
-  const movable = (b: Booking) => !b.fixed && !blocked.has(b.id);
+  const movable = (b: Booking) => !b.fixed && !b.leave && !blocked.has(b.id);
   const best = new Map<string, Plan>();
   const worst = () => (best.size < top * 3 ? Infinity : Math.max(...[...best.values()].map((p) => p.cost)));
 
@@ -86,7 +100,7 @@ export function solve(w: World, need: Need, facts: Facts, o: { agreed?: Move[]; 
       const mins = (b.end.getTime() - b.start.getTime()) / MIN;
       r = [];
       for (const s of grid(w, w.dentists.filter((d) => can(d, b.code)), mins, addMin(w.now, Math.max(NOTICE_MIN, b.travelMin)), new Date(8.64e15))) {
-        if (!fits(facts.limits[b.id], s.start, s.end, w.tz)) continue;
+        if (!fits(limitsOf(b, facts), s.start, s.end, w.tz)) continue;
         if (s.start.getTime() === b.start.getTime() && s.dentistId === b.dentistId) continue;
         const g = agreed.get(b.id);
         const same = g && g.dentistId === s.dentistId && g.start.getTime() === s.start.getTime();
@@ -128,13 +142,14 @@ export function solve(w: World, need: Need, facts: Facts, o: { agreed?: Move[]; 
 
   const who = w.dentists.filter((d) => can(d, need.code) && (!need.dentistId || need.dentistId === d.id));
   for (const u of grid(w, who, need.minutes, need.earliest, need.latest)) {
-    if (u.end > need.latest) continue;
+    if (u.end > need.latest || !suits(need, u.start, u.end, w.tz)) continue;
     if (w.holds.some((h) => h.dentistId === u.dentistId && hit(h, u))) continue;
     if (w.bookings.some((b) => b.patientId === need.patientId && hit(b, u))) continue;
     const clash = w.bookings.filter((b) => b.dentistId === u.dentistId && hit(b, u));
     if (clash.length > maxMoves || clash.some((b) => !movable(b))) continue;
     const wait = Math.max(0, (u.start.getTime() - need.earliest.getTime()) / 3_600_000);
-    place(u, clash, [], wait * 0.4);
+    const kept = !need.prefer || (need.prefer.dentistId === u.dentistId && need.prefer.start.getTime() === u.start.getTime());
+    place(u, clash, [], wait * 0.4 + (kept ? 0 : 6)); // they already said yes to a time: keep it if we can
   }
   return [...best.values()].sort((a, b) => a.cost - b.cost || a.urgent.start.getTime() - b.urgent.start.getTime()).slice(0, top);
 }
@@ -155,12 +170,13 @@ export function check(w: World, need: Need, facts: Facts, p: Plan): string[] {
     const b = after.get(m.bookingId);
     if (!b) { bad.push("moves a booking that no longer exists"); continue; }
     if (b.fixed) bad.push(`${b.name} may not be moved: ${b.fixed}`);
+    if (b.leave) bad.push(`${b.name} should be left alone: ${b.leave}`);
     if (facts.refused.includes(b.id)) bad.push(`${b.name} already said no`);
     if (facts.avoid.includes(b.id)) bad.push(`${b.name} should not be asked`);
     if (m.end.getTime() - m.start.getTime() !== b.end.getTime() - b.start.getTime()) bad.push(`${b.name}'s treatment length changed`);
     if (!inHours(m.start, m.end)) bad.push(`${b.name} would be outside clinic hours at ${label(m.start)}`);
     if (m.start.getTime() < w.now.getTime() + Math.max(NOTICE_MIN, b.travelMin) * MIN) bad.push(`${b.name} would get too little notice`);
-    if (!fits(facts.limits[b.id], m.start, m.end, w.tz)) bad.push(`${b.name} said that time does not work`);
+    if (!fits(limitsOf(b, facts), m.start, m.end, w.tz)) bad.push(`${b.name} said that time does not work`);
     const d = den.get(m.dentistId);
     if (!d || !can(d, b.code)) bad.push(`${d?.name ?? "that dentist"} does not do ${b.proc}`);
     Object.assign(b, { dentistId: m.dentistId, start: m.start, end: m.end });
@@ -171,6 +187,7 @@ export function check(w: World, need: Need, facts: Facts, p: Plan): string[] {
   if ((u.end.getTime() - u.start.getTime()) / MIN !== need.minutes) bad.push("the urgent visit has the wrong length");
   if (u.start < need.earliest) bad.push("the urgent patient could not get there in time");
   if (u.end > need.latest) bad.push("the urgent patient would be seen too late");
+  if (!suits(need, u.start, u.end, w.tz)) bad.push("the urgent patient cannot come at that time");
   if (!inHours(u.start, u.end)) bad.push("the urgent visit is outside clinic hours");
   const all = [...after.values(), { id: "urgent", patientId: need.patientId, name: "the urgent patient", dentistId: u.dentistId, start: u.start, end: u.end }];
   const moved = new Set([...p.moves.map((m) => m.bookingId), "urgent"]);
