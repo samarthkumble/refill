@@ -471,6 +471,44 @@ describe.each(backends)("making room on %s", (_n, open) => {
       await expect(askAnyway(db, other.clinicId, k.id)).rejects.toThrow("not found");
     });
 
+    it("'ask anyway' never uses an old yes, and never books someone twice", async () => {
+      script = reads([]);
+      const stop = async () => {
+        await say("Arjun Kamath", PAIN);
+        for (let i = 0; i < 14 && (await theCase()).status === "asking"; i++) {
+          const open = (await asked()).filter((x) => x.endsWith("sent")).map((x) => x.split(" ")[0]);
+          if (i === 0) await say("Arjun Kamath", "yes");
+          for (const x of open) await say(Object.keys(ids).find((k) => k.startsWith(x))!, "no");
+        }
+        const k = (await clinicState(db, clinicId))!.cases[0];
+        expect(k.status).toBe("failed"); expect(k.lastResort).toBeTruthy();
+        return k;
+      };
+      let k = await stop();
+      await askAnyway(db, clinicId, k.id); await drain(db, { clinicId });
+      expect((await clinicState(db, clinicId))!.cases[0].consent).toBe("asked"); // his earlier yes was for another plan
+      // he writes again after the search stopped: the button goes away, a person reads it first
+      let d = await createFullClinic(db); clinicId = d.clinicId; ids = d.ids;
+      k = await stop();
+      await say("Arjun Kamath", "No, forget it. I am going to another dentist");
+      expect((await askAnyway(db, clinicId, k.id)).result).toBe("closed");
+      // he was booked some other way meanwhile
+      d = await createFullClinic(db); clinicId = d.clinicId; ids = d.ids;
+      k = await stop();
+      await db.q("update appointments set patient_id = $1 where id = (select a.id from appointments a join patients p on p.id = a.patient_id where a.clinic_id = $2 and p.name = 'Asha Kamath' and a.status = 'booked')", [ids["Arjun Kamath"], clinicId]);
+      expect((await clinicState(db, clinicId))!.cases[0].lastResort).toBeNull();
+      await expect(askAnyway(db, clinicId, k.id)).rejects.toThrow("already");
+    });
+
+    it("someone the front desk ruled out is not suggested again as the last way", async () => {
+      script = reads([]);
+      const all = (await clinicState(db, clinicId))!.appointments.filter((a) => a.status === "booked");
+      for (const a of all) await deskSays(db, clinicId, a.id, false);
+      await say("Arjun Kamath", PAIN); await say("Arjun Kamath", "I cannot, only after 5");
+      const k = (await clinicState(db, clinicId))!.cases[0];
+      expect(k.status).toBe("failed"); expect(k.lastResort).toBeNull();
+    });
+
     it("it cannot reach another clinic's visits", async () => {
       const mine = await visitOf("Kavya Hegde");
       const other = await createFullClinic(db);

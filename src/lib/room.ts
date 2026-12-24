@@ -17,6 +17,9 @@ import { dentistName, getClinic, getPatient, inQuietHours, openSlot, proc, send,
  */
 
 const HORIZON_DAYS = 5;      // how far ahead a moved visit may land
+/** Who the smallest change left would have to ask; `free` means no note protects them, `unread` that the AI could not read the note. */
+export type LastResort = { id: string; name: string; note: string; free: boolean; unread: boolean };
+const DESK_NO = "The front desk said so", DESK_YES = "The front desk says it is fine to ask", UNREAD = "note not read yet";
 const MAX_ROUNDS = 6;        // plans per case before a person takes over
 const MAX_ASKED = 8;         // people asked per case, ever
 const APPROVAL_MIN = 120;     // how long the dentist has to decide before everyone is let go
@@ -29,7 +32,7 @@ type StoredPlan = { urgent: { dentistId: string; start: string; end: string }; m
 export type Case = {
   id: string; clinic_id: string; patient_id: string; waitlist_id: string | null; procedure_code: string; dentist_id: string | null;
   latest: Date; words: string; status: string; plan: StoredPlan | null; facts: Facts; version: number; rounds: number;
-  consent: "none" | "asked" | "yes"; consent_at: Date | null; consent_start: Date | null; consent_dentist: string | null; last_resort: { id: string; name: string; note: string }[] | null;
+  consent: "none" | "asked" | "yes"; consent_at: Date | null; consent_start: Date | null; consent_dentist: string | null; last_resort: LastResort[] | null;
 };
 type Ask = { id: string; case_id: string; appointment_id: string; patient_id: string; dentist_id: string; status: string; start: Date; end: Date; was_start: Date; sent_at: Date };
 const LIVE = "('planning', 'asking', 'approval')";
@@ -211,7 +214,7 @@ export async function think(db: Db, caseId: string) {
     for (const n of r.ok ? r.value.notes : []) if (got.get(n.booking)?.verdict !== "leave_alone") got.set(n.booking, n); // two answers for one note: the careful one wins
     for (const b of unread) {
       const n = got.get(key.get(b.id)!);
-      if (!n) { b.leave = "note not read yet"; continue; }
+      if (!n) { b.leave = UNREAD; continue; }
       const l: Limit = { days: n.days.filter((d) => w.days.includes(d)), from: HHMM(n.from), to: HHMM(n.to) };
       const known = l.days!.length || l.from || l.to;
       // Hours or dates we cannot use, or "only at certain times" without a time: then nobody asks them.
@@ -227,15 +230,17 @@ export async function think(db: Db, caseId: string) {
   const t0 = Date.now();
   const plans = solve(w, need, facts, { agreed }), solverMs = Date.now() - t0;
   // Nothing left that respects the notes. A person may still decide to ask someone we left alone, so say who that would be.
-  const lastResort = () => {
-    const open = { ...w, bookings: w.bookings.map((b) => ({ ...b, leave: null })) };
+  // Someone the front desk itself has ruled out stays out.
+  const lastResort = (): LastResort[] => {
+    const open = { ...w, bookings: w.bookings.map((b) => ({ ...b, leave: b.leave === DESK_NO ? b.leave : null })) };
     const [x] = solve(open, need, facts, { agreed, top: 1 });
-    return x?.moves.map((m) => byId.get(m.bookingId)!).filter((b) => b.leave) ?? [];
+    const who = x?.moves.map((m) => byId.get(m.bookingId)!).map((b) => ({ id: b.id, name: first(b.name), note: b.note ?? "", free: !b.leave, unread: b.leave === UNREAD })) ?? [];
+    return who.some((b) => !b.free) ? who : [];
   };
   if (!plans.length) {
-    const who = lastResort();
-    return giveUp(db, s, who.length ? `the only way left would mean asking ${who.map((b) => `${first(b.name)}${b.note ? ` (${b.note})` : ""}`).join(" and ")}, which is your decision` : "no way to make room without breaking someone's limits",
-      facts, who.map((b) => ({ id: b.id, name: first(b.name), note: b.note ?? "" })));
+    const who = lastResort(), names = (free: boolean) => who.filter((b) => b.free === free);
+    return giveUp(db, s, who.length ? `no way is left that respects the notes. The smallest change would mean asking ${names(false).map((b) => `${b.name}${b.note ? ` (${b.note})` : ""}`).join(" and ")}${names(true).length ? `, and also ${names(true).map((b) => b.name).join(" and ")}` : ""}, which is your decision`
+      : "no way to make room without breaking someone's limits", facts, who);
   }
   const resume = inQuietHours(c, now);
   if (resume && plans[0].moves.length) { // nobody is woken up to be asked a favour; a time that is simply free can still be offered
@@ -378,7 +383,7 @@ export async function timeoutConsent(db: Db, caseId: string, start: string) {
   await giveUp(db, s, "they did not answer the time we offered");
 }
 
-async function giveUp(db: Db, s: Case, why: string, facts?: Facts, who: { id: string; name: string; note: string }[] = []) {
+async function giveUp(db: Db, s: Case, why: string, facts?: Facts, who: LastResort[] = []) {
   await db.tx(async (t) => {
     const cur = await getCase(t, s.id, true);
     if (cur.version !== s.version || !["planning", "asking"].includes(cur.status)) return;
@@ -585,7 +590,7 @@ export async function deskSays(db: Db, clinicId: string, appointmentId: string, 
     const [a] = await t.q<{ name: string; note_read: NoteRead | null }>(
       "select p.name, a.note_read from appointments a join patients p on p.id = a.patient_id where a.id = $1 and a.clinic_id = $2 and a.status = 'booked' for update of a", [appointmentId, clinicId]);
     if (!a) throw new Error("visit not found");
-    const read: NoteRead = { leave: !ask, because: ask ? "The front desk says it is fine to ask" : "The front desk said so", limits: a.note_read?.limits ?? [], by: "desk" };
+    const read: NoteRead = { leave: !ask, because: ask ? DESK_YES : DESK_NO, limits: a.note_read?.limits ?? [], by: "desk" };
     await t.q("update appointments set note_read = $2 where id = $1", [appointmentId, JSON.stringify(read)]);
     await say(t, { clinic_id: clinicId, id: cases[0]?.id ?? "" }, "receptionist", "desk", `The front desk decides: ${ask ? "it is fine to ask" : "do not ask"} ${first(a.name)}`);
     for (const s of cases) {
@@ -606,11 +611,17 @@ export async function askAnyway(db: Db, clinicId: string, caseId: string) {
     if (s.clinic_id !== clinicId) throw new Error("case not found");
     if (s.status !== "failed" || !s.last_resort?.length) return { result: "closed" as const };
     if (s.latest <= addMin(new Date(), 30)) throw new Error("it is too late to ask anyone now");
+    // They may have been booked some other way since: never a second visit for the same pain.
+    if ((await t.q("select 1 from appointments where patient_id = $1 and status = 'booked' and lower(during) > now() and lower(during) < $2::timestamptz", [s.patient_id, s.latest.toISOString()])).length)
+      throw new Error("this patient has a visit already");
+    if (s.waitlist_id && (await t.q("select 1 from waitlist where id = $1 and status = 'booked'", [s.waitlist_id])).length) throw new Error("this patient has been booked already");
     if ((await t.q(`select 1 from cases where patient_id = $1 and status in ${LIVE}`, [s.patient_id])).length) throw new Error("this patient is already being helped");
-    for (const b of s.last_resort) await t.q(
-      "update appointments set note_read = jsonb_build_object('leave', false, 'because', 'The front desk says it is fine to ask', 'limits', coalesce(note_read->'limits', '[]'::jsonb), 'by', 'desk') where id = $1 and clinic_id = $2 and status = 'booked'", [b.id, clinicId]);
-    await t.q("update cases set status = 'planning', last_resort = null, closed_at = null where id = $1", [s.id]);
-    await say(t, s, "receptionist", "desk", `The front desk decides: ask ${s.last_resort.map((b) => b.name).join(" and ")} anyway`);
+    const ask = s.last_resort.filter((b) => !b.free);
+    for (const b of ask) await t.q(
+      "update appointments set note_read = jsonb_build_object('leave', false, 'because', $3::text, 'limits', coalesce(note_read->'limits', '[]'::jsonb), 'by', 'desk') where id = $1 and clinic_id = $2 and status = 'booked'", [b.id, clinicId, DESK_YES]);
+    // a yes given before the search stopped does not count for what comes next
+    await t.q("update cases set status = 'planning', last_resort = null, closed_at = null, consent = 'none', consent_at = null, consent_start = null, consent_dentist = null where id = $1", [s.id]);
+    await say(t, s, "receptionist", "desk", `The front desk decides: ask ${ask.map((b) => b.name).join(" and ")} anyway`);
     await bump(t, s);
     return { result: "asking" as const };
   });

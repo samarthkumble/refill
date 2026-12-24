@@ -139,7 +139,7 @@ const SLOT_STEPS = ["A patient in pain writes in", "The emergency slot is free",
 
 function Steps({ k, free }: { k: Case | undefined; free: boolean }) {
   const steps = k?.code === "emergency" || (!k && free) ? SLOT_STEPS : STEPS;
-  const at = !k ? 0 : { planning: 1, asking: 2, approval: 3, done: 4 }[k.status] ?? -1;
+  const at = !k ? 0 : k.status === "failed" && k.lastResort ? 1 : { planning: 1, asking: 2, approval: 3, done: 4 }[k.status] ?? -1;
   return (
     <ol className={`steps ${at === 4 ? "all" : ""}`} aria-label="Progress">
       {steps.map((x, i) => <li key={x} data-t={`Step ${i + 1} of 4: ${x}`} className={i < at ? "past" : i === at ? "here" : ""} aria-current={i === at ? "step" : undefined}><i>{i < at ? <Tick /> : i + 1}</i>{x}</li>)}
@@ -159,7 +159,7 @@ function Guide({ s, k, up, onStart, onOpen, onPhones }: { s: S; k: Case | undefi
     : k.status === "asking" && up ? [`You are ${n}.`, up.id === k.patientId ? `The clinic can see you ${at}${k.asks.length ? ", if others agree" : ""}. Does it suit you?` : `The clinic asks if you can come ${at} instead.`, `Answer as ${n}`, () => onOpen(up.id)]
     : k.status === "approval" ? [`You are ${k.dentist ?? "the dentist"}.`, k.asks.length ? "Everyone has said yes. The last word is yours." : `${first(k.patient)} has said yes. The last word is yours.`]
     : k.gone ? ["Finished.", `${first(k.patient)}'s visit was cancelled or changed.`]
-    : k.status === "failed" && k.lastResort ? ["You are the front desk.", "The notes leave no other way. You decide."]
+    : k.status === "failed" && k.lastResort ? ["You are the front desk.", "The notes leave no way. You decide."]
     : k.status === "done" ? k.code === "emergency" ? ["Nobody had to move.", "When this slot is taken too, Refill asks people to move."] : ["That is the whole idea.", "Try again, and answer “I can only come after 5” as Arjun."]
     : OPEN_CASE.includes(k.status) ? ["Refill is working.", "Nothing for you to do."] : ["Finished.", "Nobody was moved."];
   return (
@@ -203,7 +203,7 @@ function Decision({ s, k, onOpen, onApprove, onStop, onDesk, onAnyway }: { s: S;
   const and = (xs: string[]) => xs.length < 2 ? xs.join("") : `${xs.slice(0, -1).join(", ")} and ${xs.at(-1)}`;
   const names = (st: string) => inPlan.filter((a) => a.status === st).map((a) => first(a.patient));
   const listed = s.waitlist.find((w) => w.patient === k.patient)?.notes;
-  const last = k.status === "failed" ? k.lastResort : null, lastNames = last ? and(last.map((x) => x.name)) : "";
+  const last = k.status === "failed" ? k.lastResort?.filter((x) => !x.free) : null, also = and((k.lastResort ?? []).filter((x) => x.free).map((x) => x.name)), lastNames = last ? and(last.map((x) => x.name)) : "";
   const slot = k.code === "emergency"; // the short time the clinic keeps for pain: nobody has to move
   const total = inPlan.length + 1, long = k.minutes === 60 ? "1 hour" : `${k.minutes} minutes`, treatment = k.proc.replace(/ treatment$/i, "").toLowerCase(), notes = s.appointments.filter((a) => a.note).length;
   const [head, sub] =
@@ -212,7 +212,7 @@ function Decision({ s, k, onOpen, onApprove, onStop, onDesk, onAnyway }: { s: S;
     : k.status === "approval" ? [`Give ${n} ${time}?`, slot ? `The emergency slot, ${long}, with ${k.dentist}. Nobody has to move.` : `A ${treatment}, ${long}, with ${k.dentist}. ${inPlan.length ? `${and(names("agreed"))} agreed to move.` : "Nobody has to move."}`]
     : k.gone ? [`${n} no longer has ${time}.`, "The visit was cancelled or changed after it was booked."]
     : k.status === "done" ? [`${n} will be seen at ${time}.`, slot ? "In the slot kept for emergencies. Nobody had to move, and the treatment itself stays on the waitlist." : `One more ${treatment} in a day that was full.`]
-    : last ? [`The only way left is to ask ${lastNames}.`, last.some((x) => x.note) ? "From the note, the AI would leave this visit alone. The front desk decides." : "The AI could not decide. The front desk does."]
+    : last ? [`The notes leave no way. Ask ${lastNames}?`, `${last.some((x) => x.unread) ? `The AI could not read ${last.length > 1 ? "their notes" : "this note"}, so it left ${last.length > 1 ? "them" : "the visit"} alone.` : `The AI left ${last.length > 1 ? "these visits" : "this visit"} alone because of the front desk's ${last.length > 1 ? "notes" : "note"}.`} It is the smallest change left${also ? `, and ${also} would be asked too` : ""}.`]
     : k.status === "failed" ? [`No slot found for ${n}.`, "The front desk has been asked to call. Nobody's visit changed."]
     : ["The day stays as it was.", `Nobody's visit changed. The front desk has been asked to call ${n}.`];
   const open = OPEN_CASE.includes(k.status);
@@ -229,7 +229,7 @@ function Decision({ s, k, onOpen, onApprove, onStop, onDesk, onAnyway }: { s: S;
       {last && <>
         <dl className="facts">{last.map((x) => <div key={x.id}><dt>{x.name}&apos;s note</dt><dd>{x.note || "none"}</dd></div>)}</dl>
         <div className="act"><button className="btn ink big" disabled={busy} onClick={() => press(onAnyway)}>Ask {lastNames} anyway</button></div>
-        <p className="hint">Or call {n}. Nobody&apos;s visit has changed, and {lastNames} can still say no.</p>
+        <p className="hint">Or call {n}. Nobody&apos;s visit has changed, and everyone can still say no.</p>
       </>}
       {k.status === "approval" && <dl className="facts"><div><dt>{n} wrote</dt><dd>{k.words}</dd></div>{listed && <div><dt>On the waitlist</dt><dd>{listed}</dd></div>}</dl>}
       {k.status === "approval" && <>
