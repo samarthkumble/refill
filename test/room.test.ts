@@ -123,6 +123,13 @@ describe.each(backends)("making room on %s", (_n, open) => {
     expect(await visits()).toEqual(before);
   });
 
+  it("a note answer is matched even when the model repeats the whole line as its label", async () => {
+    const base = reads();
+    script = (p, v) => { const r = base(p, v) as { notes?: { booking: string }[] }; if (v.startsWith("notes")) r.notes!.forEach((n) => { n.booking = `${n.booking} | Someone, Cleaning`; }); return r; };
+    await say("Arjun Kamath", PAIN);
+    expect(await asked()).toEqual(["Kavya sent", "Nisha sent"]); // Kavya has a note, and it was read as fine to ask
+  });
+
   it("'only at certain times' without a time the code can use protects the patient", async () => {
     const base = reads();
     script = (p, v) => { const r = base(p, v) as { notes?: { verdict: string }[] }; if (v.startsWith("notes")) r.notes!.forEach((n) => { n.verdict = "ask_only_at_those_times"; }); return r; };

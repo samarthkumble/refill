@@ -179,7 +179,7 @@ export async function think(db: Db, caseId: string) {
   if (unread.length) {
     const r = await readNotes(db, { days: w.days.map((d) => `${d} = ${fmtDay(at(d, "12:00", c.tz), c.tz)}`).join(", "),
       notes: unread.map((b) => ({ key: key.get(b.id)!, visit: `${first(b.name)}, ${b.proc}, ${t(b.start)}`, note: b.note })) }, c.chaos_llm_fail_rate);
-    const got = new Map((r.ok ? r.value.notes : []).map((n) => [n.booking.trim().toUpperCase(), n]));
+    const got = new Map((r.ok ? r.value.notes : []).map((n) => [n.booking, n]));
     for (const b of unread) {
       const n = got.get(key.get(b.id)!);
       if (!n) { b.leave = "note not read yet"; continue; }
