@@ -31,7 +31,7 @@ We tested this by showing only screenshots to a reader who knew nothing about th
 | Paper | `#FFFFFF` | a visit, a page |
 | Ink | `#16222B` | words, and buttons you can press |
 | Rule | `#C9D2D8` | the lines of the book |
-| Crimson | `#B3282D` | the patient who needs urgent care |
+| Crimson | `#B3282D` | the patient who needs urgent care, until they are booked |
 | Cobalt | `#1F4FB5` | what the agent proposes, not yet agreed |
 | Ochre | `#8F5400` | waiting for someone's answer |
 | Forest | `#13693F` | agreed, or done |

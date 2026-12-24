@@ -149,8 +149,8 @@ function Guide({ s, k, up, onStart, onOpen, onPhones }: { s: S; k: Case | undefi
   const [who, what, btn, go]: [string, string, string?, (() => void)?] =
     !k ? ["You are Arjun.", "Your tooth hurts badly, and tomorrow is full.", "Write to the clinic", onStart]
     : k.status === "asking" && up ? [`You are ${n}.`, up.id === k.patientId ? `The clinic can see you ${at}, if others agree. Does it suit you?` : `The clinic asks if you can come ${at} instead.`, `Answer as ${n}`, () => onOpen(up.id)]
-    : k.status === "approval" ? ["You are the dentist.", "Everyone has said yes. The last word is yours."]
-    : k.status === "done" ? ["That is the whole idea.", "Next time, let someone answer “only after 6” and watch it plan again."]
+    : k.status === "approval" ? [`You are ${k.dentist ?? "the dentist"}.`, "Everyone has said yes. The last word is yours."]
+    : k.status === "done" ? ["That is the whole idea.", "Try it once more, but let someone answer “only after 6”: it has to plan again."]
     : OPEN_CASE.includes(k.status) ? ["Refill is working.", "Nothing for you to do."] : ["Finished.", "Nobody was moved."];
   return (
     <div className="guide" role="status">
@@ -175,8 +175,8 @@ function Decision({ s, k, onOpen, onApprove, onStop }: { s: S; k: Case | undefin
   const day = (iso: string) => `${dayLabel(iso, tz).split(" ")[0]}\u00a0${clock(iso)}`;
   if (!k) return (
     <section className="decide" aria-live="polite">
-      <h1>Arjun is in pain. Tomorrow is full.</h1>
-      <p className="lead">He is on the waitlist for a root canal, one hour. All {booked} visits tomorrow are taken.</p>
+      <h1>Tomorrow is full.</h1>
+      <p className="lead">All {booked} visits are taken. Arjun has been on the waitlist for a root canal, one hour, and tonight his tooth hurts.</p>
       <p className="lead">Refill can ask the right people to move. Nobody is moved without a yes.</p>
     </section>
   );
@@ -197,7 +197,7 @@ function Decision({ s, k, onOpen, onApprove, onStop }: { s: S; k: Case | undefin
     k.status === "planning" ? k.rounds ? ["That time does not work. Looking for another way.", "Nothing has moved."] : [`Looking for a slot for ${n}…`, `The AI reads the front desk's ${notes} notes first, so the wrong people are never asked.`]
     : k.status === "asking" ? names("sent").length ? [`${n} can have ${time} if ${and(names("sent"))} ${names("sent").length === 1 ? "agrees" : "agree"} to move.`, `${k.proc} takes ${long}. Nothing moves until everyone has answered.`] : [`${inPlan.length ? `${and(names("agreed"))} agreed. ` : ""}Does ${time} suit ${n}?`, `${k.proc} takes ${long}. Nothing moves until everyone has answered.`]
     : k.status === "approval" ? [`Give ${n} ${time}?`, `A ${treatment}, ${long}, with ${k.dentist}. ${inPlan.length ? `${and(names("agreed"))} agreed to move.` : "Nobody has to move."}`]
-    : k.status === "done" ? [`${n} will be seen at ${time}.`, `One more ${treatment} in a full day. At this demo clinic's prices, that is ${inr(k.price)}.`]
+    : k.status === "done" ? [`${n} will be seen at ${time}.`, `One more ${treatment} in a day that was full.`]
     : k.status === "failed" ? [`No slot found for ${n}.`, "The front desk has been asked to call. Nobody's visit changed."]
     : ["The day stays as it was.", `Nobody's visit changed. The front desk has been asked to call ${n}.`];
   const open = OPEN_CASE.includes(k.status);
@@ -208,6 +208,7 @@ function Decision({ s, k, onOpen, onApprove, onStop }: { s: S; k: Case | undefin
     <section className={`decide d-${k.status}`} aria-live="polite">
       <h1>{head}</h1>
       <p className="lead">{sub}</p>
+      {k.status === "asking" && kept.length > 0 && <p className="lead left"><Lock />The AI read the front desk&apos;s notes and left {kept.length} {kept.length === 1 ? "person" : "people"} alone. {first(kept[0].patient)}, for example: {kept[0].leave}.</p>}
       {k.status === "approval" && <dl className="facts"><div><dt>{n} wrote</dt><dd>{k.words}</dd></div>{listed && <div><dt>On the waitlist</dt><dd>{listed}</dd></div>}</dl>}
       {k.status === "approval" && <>
         <div className="act">
@@ -217,15 +218,15 @@ function Decision({ s, k, onOpen, onApprove, onStop }: { s: S; k: Case | undefin
         <p className="hint">If you say no, everyone keeps their visit and the front desk is asked to call {n}.</p>
       </>}
       {k.start && (open || k.status === "done") && <ul className="asks">
-        {row("u", k.patientId, n, <>gets <strong>{day(k.start)}</strong></>, k.status === "done" ? "booked" : k.consent === "yes" ? "yes" : "asked")}
+        {row("u", k.patientId, n, <>{k.status === "done" ? "gets" : "offered"} <strong>{day(k.start)}</strong></>, k.status === "done" ? "booked" : k.consent === "yes" ? "yes" : "asked")}
         {inPlan.map((a) => row(a.id, a.patientId, first(a.patient), <>{day(a.was)} <i aria-label="to">→</i> <strong>{day(a.start)}</strong></>, a.status))}
         {out.map((a) => row(a.id, a.patientId, first(a.patient), <>keeps {day(a.was)}</>, a.status, said(a.patientId, a.sentAt)))}
       </ul>}
-      {k.status === "done" && <p className="result">{inPlan.length} {inPlan.length === 1 ? "visit" : "visits"} moved. None cancelled. No phone calls.</p>}
+      {k.status === "done" && <dl className="result"><div><dt>{inr(k.price)}</dt><dd>of treatment added, at demo prices</dd></div><div><dt>{inPlan.length}</dt><dd>{inPlan.length === 1 ? "visit" : "visits"} moved, each with a yes</dd></div><div><dt>0</dt><dd>visits cancelled, 0 phone calls</dd></div></dl>}
       {k.status === "asking" && <div className="act"><span>{total - waiting} of {total} answered</span><button className="btn quiet" disabled={busy} onClick={() => press(onStop)}>Stop asking</button></div>}
       {k.status === "asking" && why && <p className="reason"><b>Why them?</b> {why}</p>}
       {kept.length > 0 && <details className="alone" key={k.status === "asking" ? "open" : "shut"} open={k.status === "asking"}>
-        <summary>The AI read the front desk&apos;s notes and left {kept.length} {kept.length === 1 ? "person" : "people"} alone</summary>
+        <summary>Left alone because of the front desk&apos;s notes: {kept.length}</summary>
         <ul>{kept.map((a) => <li key={a.id}><Lock /><b>{first(a.patient)}</b> <span>{a.leave}</span></li>)}</ul>
       </details>}
     </section>
