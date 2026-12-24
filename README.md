@@ -1,87 +1,83 @@
 # Refill
 
-**When a patient cancels at 9 pm, the chair is refilled before the clinic opens.**
+**The clinic is full. Someone is in pain. Refill makes room.**
 
-Refill is a crew of agents for small dental clinics in India. A patient texts *"nale 5 ge baralla, sorry"* (Kannada: "can't come tomorrow at 5"). Refill frees the slot, offers it on WhatsApp to the waitlisted patients it fits best, and books the first one who says yes. If the winner was holding a later booking, that slot is refilled in turn. Two patients saying yes at the same moment can never both get the chair: Postgres refuses the second booking.
+Refill is an AI assistant for the front desk of a small dental clinic. When someone in pain writes and every slot tomorrow is taken, it works out who could move, asks them on WhatsApp, and changes nothing until everyone has said yes and the dentist approves.
 
-- **Live demo:** https://refill-zyrelyx.vercel.app (each visitor gets a private, fictional clinic and plays the patients)
-- **Demo video:** https://youtu.be/zlw8-bzTIlg
-- Built for the [Zyrelyx Global AI Hackathon 2026](https://zyrelyx-global-ai-hackathon.devpost.com/), 1 to 7 December 2026.
+- **Live demo:** https://refill-zyrelyx.vercel.app (no sign-in; every visitor gets a private, made-up clinic)
+- **Demo video:** being recorded again for this version
+- Built for the [Zyrelyx Global AI Hackathon 2026](https://zyrelyx-global-ai-hackathon.devpost.com/), December 2026
 
-![Clinic console](docs/console.png)
+![The clinic's screen while Refill waits for answers](docs/console.png)
 
 ## Try it in two minutes
 
-1. Open the [live demo](https://refill-zyrelyx.vercel.app) and click **Open the live demo**. You get a private, fictional clinic; nothing to sign in to.
-2. On **Priya**'s phone, tap *nale 5 ge baralla, sorry*. Her 5 pm slot is freed and offered to Rahul and Meena; the Agent trace shows each step.
-3. As **Rahul** and then **Meena**, tap the yes chip quickly. One gets the chair, the other is told it's taken, and Rahul's later booking is offered on in turn.
-4. Try *can I come at 5:15 pm instead?*, or hover Suresh's 11:30 booking and click **Free slot**: Lucía gets the offer in Spanish. Write to any patient in Spanish, French or German and the replies switch to that language.
-5. Under **Break the AI**, pick **90%** and repeat on a fresh demo: the agents fall back to rules, the queue retries, and nothing is double-booked.
+1. Press **Try it on a full clinic**. The dark bar always says who you are right now.
+2. **You are Arjun.** Send his message. The AI reads the front desk's notes, leaves five people alone (Mohan flies back to Dubai that night) and asks others.
+3. **Answer as the people who were asked.** Type anything you like. Try *ok but only tomorrow itself, after 6*: the plan no longer works, so it makes a new one.
+4. **You are Dr. Rao.** Say yes, and everyone moves at the same moment. Say no, and nobody does.
+5. Under **More of the clinic**, make 90% of the AI calls fail and start again. Notes nobody could read protect their patients, and only a plain yes counts.
 
-## Why
+## Why it is hard
 
-- In a study of 2,294 children booked at an Indian dental department, **38.6% missed their appointment** ([Tandon et al., JCDR 2016](https://doaj.org/article/9361cb4c63ba4fbe8fe6c4073cc24e50)). Cancellations come on top of that.
-- A small clinic has one person on the phone, the desk and the waitlist. A slot freed at night or in a busy hour is rarely re-offered in time.
-- Patients already reply on WhatsApp, in English, Kannada, Hindi and mixes of them written in Latin script. Business-initiated WhatsApp messages must be pre-approved, non-promotional templates about the user's own service ([Meta](https://developers.facebook.com/documentation/business-messaging/whatsapp/templates/template-categorization)), so the model must not write what patients receive.
+The calendar says who *could* move. It does not say who *should*. That is in the front desk's notes: "comes two hours by bus with her son, he took leave", "we already moved him twice". A search that ignores the notes asks the wrong people. An assistant that skips everyone with a note runs out of people. And the answers come back as "sari, aagutte" or "ok but only after 6".
 
-## How it works
+## What the AI does, and what it may not do
+
+| Step | Who | What holds it back |
+|---|---|---|
+| Read the front desk's notes into facts | AI | A note it cannot read protects that patient |
+| Search for ways to make room, also in chains (A takes B's time, B takes a free one) | Code | At most 3 people move, each with 2 hours' notice, inside clinic hours, with a dentist who does that treatment |
+| Choose the kindest plan and ask | AI chooses | Messages are fixed templates in six languages. Nobody is told who is ill |
+| Understand the answers in English, Kannada, Hindi and mixes | AI | Only a clear yes counts. "Only after 6" becomes a rule for the next plan. Silence is a no |
+| Approve | The dentist | Possible only when everyone has said yes, the patient in pain included |
+| Move everybody | Code | One database transaction, every rule checked again. If one time was taken meanwhile, nobody moves |
+
+"I cannot swallow" is never a scheduling question: danger words are also looked for by code in every message, the patient is told to go to a hospital, and the front desk is told to call.
 
 ```mermaid
 flowchart LR
-  P([Patient on WhatsApp]) -- message --> W[Webhook<br/>dedupe by message id]
-  W --> Q[(Job queue<br/>Postgres, SKIP LOCKED)]
-  Q --> T[Triage agent<br/>Gemini, structured output]
-  T -- model down or unsure --> R[Keyword rules<br/>and front-desk handoff]
-  T --> S{Supervisor<br/>state machine}
-  S -- cancel --> O[Opening]
-  O --> M[Matcher<br/>deterministic, reasons for every score]
-  M --> X[Outreach<br/>waves of fixed templates]
-  X --> P
-  S -- "can I come at 5:30?" --> N[Negotiator<br/>checks the real chair]
-  S -- yes --> C[Claim<br/>row lock + exclusion constraints]
-  C -- winner held a later slot --> O
-  Q -. timers: next wave, close .-> S
-  I[Front-desk note] --> IA[Intake agent<br/>note to checked constraints] --> M
+  P([Patient in pain]) -- WhatsApp --> Q[(Job queue in Postgres)]
+  Q --> D{Danger sign?}
+  D -- yes --> H[Hospital message, front desk calls]
+  D -- no --> N[AI reads the notes]
+  N --> S[Code searches plans]
+  S --> C[AI picks one plan]
+  C --> K[Second rule check, in separate code]
+  K --> A[Ask everyone, Arjun too]
+  A -- "only after 6" --> S
+  A -- everyone said yes --> V[Dentist approves]
+  V --> T[(One transaction: all move, or nobody)]
 ```
-
-| Agent | Kind | Does | Never does |
-|---|---|---|---|
-| **Triage** | model | Reads a reply in its context (what is pending for that patient): accept, decline, counter with a time, cancel, reschedule, confirm, question | Act on its own; a state change needs ≥60% confidence, otherwise the front desk gets it |
-| **Intake** | model | Turns "filling, weekday evenings after 6, not Thursdays, Dr. Rao" into time windows, dentist and urgency | Save anything: code validates every field and a person confirms |
-| **Matcher** | code | Ranks the waitlist: treatment length, dentist, the hours each patient can come, travel time, urgency, waiting time, no-shows | Use the model: rankings must be explainable and reproducible |
-| **Outreach** | code | Sends offers in waves (2 per wave in the demo); a wave widens the offer if no yes arrives in time | Expire earlier offers: the first yes from any wave wins |
-| **Negotiator** | code | "5:30 instead?" moves the offer only if the dentist is free for the whole treatment, inside clinic hours, and the patient can still get there | Overlap another booking or another live offer |
-| **Supervisor** | code | State machine per slot, claims, cascades, closing the slot, handoffs | |
-
-**The rule throughout: the model reads; code decides.** Times, prices, slot choices and every outgoing message come from code and 14 fixed templates in English, Kannada, Hindi, Spanish, French and German.
-
-## Engineering for the boring failures
-
-- **No double booking, enforced twice.** Claims take a row lock on the opening, so the first yes wins and everyone else is told it's taken. Underneath, two Postgres exclusion constraints (`btree_gist`) refuse any overlapping booking for the same dentist or the same patient, whatever the code does.
-- **Durable jobs.** Every step (inbound message, wave, next wave, close, delivery) is a row in a Postgres job queue, written in the same transaction as the state change (a transactional outbox). Workers claim jobs with `FOR UPDATE SKIP LOCKED` and a 60 s lease, so any number of serverless instances can drain the queue, and a crashed worker's job is picked up again. Failures retry with exponential backoff and stop after 5 attempts, visibly.
-- **Idempotent webhooks.** Inbound messages are unique on the channel's message id, so a retried webhook is processed once.
-- **The model can fail.** Each call has a 7 s timeout and 3 attempts with full-jitter backoff (honouring `Retry-After` on 429). A circuit breaker shared through the database opens after 5 consecutive failures, and then every message is read by the keyword rules until it closes. The console has a switch that injects 50% or 90% model failures so you can watch this live.
-- **A yes only answers what the patient had seen.** A reply is matched to the latest offer sent *before* it arrived, so a "yes" typed while a newer offer was in flight can't accept that newer one.
-- **Quiet hours.** No offers are sent between configured hours; the wave waits until morning.
-- **Schema migrations** are keyed by a hash of `db/schema.sql` and applied under an advisory lock on cold start.
-- **Runs with zero setup.** Without `DATABASE_URL` it uses PGlite (Postgres in WebAssembly); without a model key it uses the keyword rules.
 
 ## Evidence
 
-### Races (real Postgres 16, `test/race.test.ts`)
+### Does reading the notes help? Does the AI planner? (`npm run eval:room`, [rules](eval/room/README.md), [full results](eval/room/results.md))
+
+A simulation: 40 made-up clinic days, all full, with 621 front-desk notes the AI had never seen and patients whose answers were fixed and hidden in advance. The days, the scoring script and five pass marks were committed before the first run, and the first result of every day stands. On 30 of the 40 days a fair way exists.
+
+| Version (same AI model, same patients) | Patients in pain seen | People asked who should have been left alone | People asked |
+|---|---|---|---|
+| Search only, ignores the notes | 28 | **14** | 87 |
+| Leaves alone everyone who has a note | 22 | 0 | 54 |
+| Reads the notes, always takes the cheapest plan | 27 | 0 | 62 |
+| **Refill** (reads the notes, AI planner chooses) | **26** | **0** | 59 |
+
+Nobody was moved without a yes, and no day ended half changed, in any version.
+
+**What failed:** the AI planner did not earn its place. It asked 59 people instead of 62 and seated one patient fewer, far below the 10% I had set as the pass mark. Reading the notes is what makes the difference.
+
+**What went wrong on the four missed days:** on three of them the AI was too careful. It read "takes the 5 pm train home every day" as "do not ask" instead of "ask, but only before 4:30".
+
+
+### When many things happen at once (real Postgres 16, `test/race.test.ts`, `test/room.test.ts`)
 
 | Test | Result |
 |---|---|
-| 200 patients say yes to the same slot at the same moment | **1 booked**, 199 told it's taken, 0 errors, 0.94 s |
-| 200 overlapping raw inserts for one dentist, bypassing the lock | **1 accepted**, 199 refused by the exclusion constraint (under heavy contention Postgres aborts a few as deadlocks instead, which is also a refusal; this is why claims take the row lock first) |
-
-### Load (`npm run eval:load`, real Postgres 16, keyword triage so the model API isn't measured)
-
-100 clinics run the demo's whole story at the same moment (a cancellation, then two patients racing to say yes, then the cascade), drained by 8 workers sharing one queue:
-
-| Jobs | Failed | Throughput | Reply time p50 / p95 | Slots refilled | Double bookings |
-|---|---|---|---|---|---|
-| 1,153 | 0 | 390 jobs/s | 0.47 s / 0.83 s | 100 of 100 | 0 |
+| 50 approvals of the same plan at the same moment | 1 moved everybody, 49 did nothing |
+| A walk-in takes one of the promised times at the instant of approval, 20 times | 0 half-finished moves |
+| 2,000 random clinic days | every plan the search made passed a second rule check, written separately |
+| 200 patients say yes to the same cancelled slot at the same moment | 1 booked, 199 told it is taken, 0 errors |
 
 ### Message understanding (`npm run eval:triage`, [full results](eval/triage-results.md))
 
@@ -108,7 +104,17 @@ The third set was written for judges who will test in their own language, commit
 
 `gemini-3.5-flash-lite`, temperature 0, every prediction recorded in [`eval/triage-preds.json`](eval/triage-preds.json) so `npm run eval:triage` re-scores without a key. All three v1 mistakes on the main set were Latin-script Kannada refusals (*"nale 5 ge baralla"*, *"bartilla nale"*, *"naale aagalla"*), read as rescheduling or even confirming; v2 adds a five-line Kannada glossary and fixes them, but reads the Hindi *"paune chhe"* (quarter to six) as 6:15. That slip is visible to the patient, who is asked to confirm the time. The held-out set was written after I had seen one live mistake but before any evaluation run. Every mistake is listed in [the results](eval/triage-results.md).
 
-### A month in a simulated clinic (`npm run eval:sim`, [full results](eval/simulation.md))
+### The mistake that changed the design
+
+The first version asked everybody except the patient in pain: it assumed any time would suit someone who hurts. A separate reviewer booked Arjun for a time he had never seen. He is now asked first, and one missing yes, his included, stops everything. The same review found that "I can't breathe" inside a reply about scheduling was read as a scheduling answer; code now looks for danger words before anything else.
+
+## It also fills cancelled slots
+
+When someone cancels at 9 pm (*"nale 5 ge baralla, sorry"*), Refill offers the freed time to the waitlist in waves. The first yes gets it, and if the winner held a later booking, that one is refilled in turn. If someone in pain is waiting, the freed time goes to them first.
+
+<details><summary>A simulated month of cancelled slots</summary>
+
+**A month in a simulated clinic** (`npm run eval:sim`, [full results](eval/simulation.md))
 
 Two dentists, 30 days, 20 seeds. Every policy sees the same cancellations, waitlist and patient decisions, and uses the real matcher. **Patient behaviour is assumed, not measured**; the assumptions and a sensitivity table are in the results.
 
@@ -120,32 +126,43 @@ Two dentists, 30 days, 20 seeds. Every policy sees the same cancellations, waitl
 
 The simulation changed the design. Refill first expired each offer when its hold ended, and refilled only 33%, fewer than the receptionist, because late yeses were thrown away. Offers now stay open until the patient could no longer reach the clinic, and a hold only decides when the next wave goes out.
 
-### Tests
+</details>
 
-`npm test`: the full flow on PGlite (cancel, waves, races between replies, cascade, counter-offers, declines, closing, stale yeses, duplicate webhooks, handoffs) and the race tests on Postgres. CI runs both on every push.
+## Built for the boring failures
 
-## Try it locally
+- **No double booking, whatever the code does.** Two Postgres exclusion constraints refuse overlapping visits for one dentist or one patient.
+- **Durable jobs.** Every step is a row in a Postgres queue, written in the same transaction as the change (outbox), claimed with `FOR UPDATE SKIP LOCKED`, retried with backoff.
+- **Stale plans are thrown away.** Every reply bumps the case's version. A plan made on older facts is dropped.
+- **The AI can fail.** 7 s timeout, 3 tries, a circuit breaker shared through the database, then plain rules.
+- **Repeat-safe webhooks, quiet hours, time limits** on every question, on the patient in pain and on the dentist.
+- **Runs with no setup.** Without `DATABASE_URL` it uses PGlite; without an AI key it uses rules.
+
+## Run it
 
 ```bash
 npm install
-npm run dev            # http://localhost:3000, PGlite in memory, keyword rules
-npm test               # set TEST_DATABASE_URL to a Postgres to include the race tests
-npm run eval:triage    # reproduces the triage numbers from recorded model outputs
-npm run eval:sim       # the 30-day simulation (about a minute)
+npm run dev          # http://localhost:3000, no key or database needed
+npm test             # set TEST_DATABASE_URL to a Postgres for the race tests
+npm run eval:room    # scores the recorded comparison again, without a key
+npm run eval:triage  # the same for message understanding
 ```
 
-Production: set `DATABASE_URL` (any Postgres 15+ with `btree_gist`) and `GOOGLE_GENERATIVE_AI_API_KEY`. The schema applies itself on first boot.
+Production: `DATABASE_URL` (Postgres 15+) and `GOOGLE_GENERATIVE_AI_API_KEY`. The schema applies itself.
 
 ## Limits
 
-- WhatsApp is simulated in the demo. The inbound endpoint has the shape of a webhook, but the WhatsApp Cloud API adapter and template approval are not built.
-- The triage set and the simulated clinic were written by me. They show the design works on varied messages and plausible behaviour, not results from a real clinic.
-- A patient can hold one open offer at a time; the matcher skips them for other slots until it resolves.
-- No authentication on the demo clinics beyond unguessable ids; a real deployment needs clinic logins.
-- The Kannada and Hindi templates should be checked by a native speaker per clinic.
+- **No real clinic has used this.** The clinic, the patients and WhatsApp are simulated, and I wrote the test days myself.
+- There is no login, so the demo cannot prove that the person who approves is the dentist.
+- A yes is a yes because a model read it as one with at least 60% confidence; everything less goes to a person.
+- With two patients in pain, the first to write is served first.
+- Names and front-desk notes are sent to the AI model. A real clinic needs patients' consent and a data agreement first.
+- It does not diagnose. It moves appointments.
+- A native speaker should check the Kannada and Hindi templates.
 
 ## Built with
 
-Next.js 16, React 19, TypeScript, Postgres 16 (Neon in production, PGlite locally), `postgres` driver, Vercel AI SDK with Gemini (`gemini-3.5-flash-lite`), zod, vitest, Playwright for screenshots. Code written with AI assistance (Claude Code); all code, prompts and agent logic were written during the hackathon (1 to 7 Dec 2026).
+Next.js 16, React 19, TypeScript, Postgres (Neon; PGlite locally), Vercel AI SDK with Gemini (`gemini-3.5-flash-lite`), zod, vitest, Playwright for screenshots. Typeface: Anek by Ek Type (SIL Open Font License), in Latin, Kannada and Devanagari.
+
+Written with AI assistance (Claude Code) between 1 and 31 December 2026; the design direction came out of a session with ChatGPT ([design rules](docs/DESIGN.md)).
 
 MIT licence.
