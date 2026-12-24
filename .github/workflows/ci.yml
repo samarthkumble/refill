@@ -28,3 +28,5 @@ jobs:
           TEST_DATABASE_URL: postgres://postgres:pg@localhost:5432/refill_test
       - name: Triage evaluation reproduces from recorded model outputs
         run: npm run eval:triage
+      - name: The making-room comparison is scored again from the recorded runs
+        run: npm run eval:room && git diff --exit-code eval/room/results.md

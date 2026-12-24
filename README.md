@@ -28,7 +28,7 @@ The calendar says who *could* move. It does not say who *should*. That is in the
 |---|---|---|
 | Read the front desk's notes into facts | AI | A note it cannot read protects that patient |
 | Search for ways to make room, also in chains (A takes B's time, B takes a free one) | Code | At most 3 people move, each with 2 hours' notice, inside clinic hours, with a dentist who does that treatment |
-| Choose the kindest plan and ask | AI chooses | Messages are fixed templates in six languages. Nobody is told who is ill |
+| Take the plan that changes least, and ask | Code | Messages are fixed templates in six languages. Nobody is told who is ill |
 | Understand the answers in English, Kannada, Hindi and mixes | AI | Only a clear yes counts. "Only after 6" becomes a rule for the next plan. Silence is a no |
 | Approve | The dentist | Possible only when everyone has said yes, the patient in pain included |
 | Move everybody | Code | One database transaction, every rule checked again. If one time was taken meanwhile, nobody moves |
@@ -42,8 +42,7 @@ flowchart LR
   D -- yes --> H[Hospital message, front desk calls]
   D -- no --> N[AI reads the notes]
   N --> S[Code searches plans]
-  S --> C[AI picks one plan]
-  C --> K[Second rule check, in separate code]
+  S --> K[Second rule check, in separate code]
   K --> A[Ask everyone, Arjun too]
   A -- "only after 6" --> S
   A -- everyone said yes --> V[Dentist approves]
@@ -52,7 +51,7 @@ flowchart LR
 
 ## Evidence
 
-### Does reading the notes help? Does the AI planner? (`npm run eval:room`, [rules](eval/room/README.md), [full results](eval/room/results.md))
+### Does reading the notes help? Does an AI planner? (`npm run eval:room`, [rules](eval/room/README.md), [full results](eval/room/results.md))
 
 A simulation: 40 made-up clinic days, all full, with 621 front-desk notes the AI had never seen and patients whose answers were fixed and hidden in advance. The days, the scoring script and five pass marks were committed before the first run, and the first result of every day stands. On 30 of the 40 days a fair way exists.
 
@@ -60,15 +59,22 @@ A simulation: 40 made-up clinic days, all full, with 621 front-desk notes the AI
 |---|---|---|---|
 | Search only, ignores the notes | 28 | **14** | 87 |
 | Leaves alone everyone who has a note | 22 | 0 | 54 |
-| Reads the notes, always takes the cheapest plan | 27 | 0 | 62 |
-| **Refill** (reads the notes, AI planner chooses) | **26** | **0** | 59 |
+| Reads the notes, takes the plan that changes least | 27 | 0 | 62 |
+| Reads the notes, an AI planner chooses the plan | 26 | 0 | 59 |
+| **Refill today** (second run, after the two changes below) | **28** | **0** | 69 |
 
 Nobody was moved without a yes, and no day ended half changed, in any version.
 
-**What failed:** the AI planner did not earn its place. It asked 59 people instead of 62 and seated one patient fewer, far below the 10% I had set as the pass mark. Reading the notes is what makes the difference.
+**The AI planner failed its pass mark, so we removed it.** It asked 59 people instead of 62 and seated one patient fewer, far below the 10% we had set in advance. Refill now makes fewer AI calls and does as well.
 
-**What went wrong on the four missed days:** on three of them the AI was too careful. It read "takes the 5 pm train home every day" as "do not ask" instead of "ask, but only before 4:30".
+**The note reader was too careful, so we fixed it.** On three of the four missed days it had read "takes the 5 pm train home every day" as "do not ask" instead of "ask, but only before 4:30". The new prompt was written after seeing those failures, so the 40 days are no longer unseen for it. The fair check is this one: 45 new notes, written and labelled by someone who knew nothing about the prompts.
 
+| Note reader, 45 unseen notes | People to leave alone, kept | Routines, right hours | Ordinary notes, still askable |
+|---|---|---|---|
+| Before | 15/15 | 6/15 | 15/15 |
+| **Now** | **15/15** | **14/15** | **15/15** |
+
+That "someone" was an AI agent, not a receptionist, and all days are simulated.
 
 ### When many things happen at once (real Postgres 16, `test/race.test.ts`, `test/room.test.ts`)
 

@@ -4,7 +4,7 @@ import Story from "@/components/Story";
 const STEPS: [string, string, string][] = [
   ["Read the front desk's notes", "AI", "A note it cannot read protects that patient: they are not asked."],
   ["Search for ways to make room", "Code", "At most three people move, each with two hours' notice, inside clinic hours, with a dentist who does that treatment."],
-  ["Take the way that changes least, and ask", "Code", "Messages are fixed templates, and other patients are never told what is wrong. We let the AI choose first; on 40 test days it made no difference, so we took it out."],
+  ["Take the way that changes least, and ask", "Code", "Messages are fixed templates, and other patients are never told what is wrong. An AI chose here until our own test showed it did not help."],
   ["Understand the answers", "AI", "Only a clear yes counts. “Only after 6” becomes a rule for the next plan. Silence is a no."],
   ["Approve", "The dentist", "A person presses the button. Nothing reaches this step until everyone has said yes, the patient in pain included."],
   ["Move everybody", "Code", "One database transaction. If one time was taken meanwhile, nobody moves and it plans again."],
@@ -49,11 +49,12 @@ export default function Home() {
         <section className="sec">
           <h2>Tested where it can go wrong</h2>
           <dl className="proof">
+            <div><dt>28 of 30</dt><dd>On 40 made-up full days a fair way to make room existed 30 times. After one round of fixes, Refill found 28 of them.</dd></div>
+            <div><dt>0, not 14</dt><dd>People asked who should have been left alone. The same search without reading the notes also seated 28, but bothered 14 of them.</dd></div>
             <div><dt>1 of 50</dt><dd>Fifty approvals pressed at the same moment on real Postgres: one moved everybody, forty-nine did nothing.</dd></div>
             <div><dt>0 of 20</dt><dd>Half-finished moves, when a walk-in grabbed one of the promised times at the same instant, twenty times.</dd></div>
-            <div><dt>2,000</dt><dd>Random clinic days where every plan the search made passed a second check of every rule.</dd></div>
           </dl>
-          <p>The tests are in the repository; the first two need a Postgres address, and run on every push. The clinic, the people and WhatsApp are simulated; no real clinic has used this yet.</p>
+          <p>All of this is simulated: the clinic, the people, the test days and WhatsApp. No real clinic has used this yet. The tests, the raw runs and what failed are in the repository.</p>
         </section>
 
         <section className="sec">
