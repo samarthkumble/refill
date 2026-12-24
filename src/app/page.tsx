@@ -1,5 +1,5 @@
-import HeroBook from "@/components/HeroBook";
 import StartDemo from "@/components/StartDemo";
+import Story from "@/components/Story";
 
 const STEPS: [string, string, string][] = [
   ["Read the front desk's notes", "AI", "A note it cannot read protects that patient: they are not asked."],
@@ -10,23 +10,36 @@ const STEPS: [string, string, string][] = [
   ["Move everybody", "Code", "One database transaction. If one time was taken meanwhile, nobody moves and it plans again."],
 ];
 
+const WHO: [string, string][] = [
+  ["The patient in pain", "Gets a time by tomorrow when others agree to make room, and can write in English, Kannada or Hindi."],
+  ["The patients who are asked", "Get a polite question they can refuse. After a no their visit stays, and they are never told who is ill."],
+  ["The front desk", "Does not phone people one by one. The notes it already writes decide who is never asked."],
+  ["The dentist", "Sees one plan and one button. Nothing changes without it."],
+  ["The clinic", "Treats an urgent patient it had no room for, and cancels nobody to do it."],
+];
+
 export default function Home() {
   return (
     <div className="lp">
       <header className="lp-in hero">
-        <div>
-          <div className="wordmark">Refill</div>
-          <h1><span>Tomorrow is full.</span> <span>Arjun can still be seen.</span></h1>
-          <p className="lede">An agent that finds room for someone in pain at a small dental clinic, by asking the right people. Nobody is moved without a yes.</p>
-          <div className="cta"><StartDemo label="Play the clinic" /><span>You answer as the patients. No sign-in.</span></div>
+        <div className="lp-top"><span className="wordmark">Refill</span><span>For dental clinics</span></div>
+        <h1><span>The clinic is full. Someone is in pain.</span> <span>Refill makes room.</span></h1>
+        <div className="hero-b">
+          <p className="lede">An AI assistant for the front desk. It works out who could move, asks them on WhatsApp, and changes nothing until everyone has said yes.</p>
+          <div className="cta"><StartDemo label="Try it on a full clinic" /><span>A two-minute demo, no sign-in. You play the patients and the dentist.</span></div>
         </div>
-        <HeroBook />
+        <Story />
       </header>
 
       <main className="lp-in">
         <section className="sec">
-          <h2>Nothing moves until everyone has said yes</h2>
-          <p>Six steps. The AI reads and chooses. Code searches, checks every rule and makes the change. A person decides.</p>
+          <h2>What each person gets</h2>
+          <table className="steps-t who-t"><tbody>{WHO.map(([a, b]) => <tr key={a}><th scope="row">{a}</th><td>{b}</td></tr>)}</tbody></table>
+        </section>
+
+        <section className="sec">
+          <h2>What the AI does, and what it may not do</h2>
+          <p>The AI reads and chooses. Code searches, checks every rule and makes the change. A person decides.</p>
           <table className="steps-t">
             <thead><tr><th>Step</th><th>Who does it</th><th>What holds it back</th></tr></thead>
             <tbody>{STEPS.map(([a, b, c]) => <tr key={a}><td>{a}</td><td>{b}</td><td>{c}</td></tr>)}</tbody>
@@ -44,9 +57,9 @@ export default function Home() {
         </section>
 
         <section className="sec">
-          <h2>And when someone cancels at 9 pm</h2>
-          <p>The same agent offers the freed time to the waitlist and reads the answers in English, Kannada, Hindi and mixes of them. The first yes gets it, and the database refuses a second booking. On 59 messages kept aside for testing it did the right thing every time; keyword rules managed 71%.</p>
-          <div className="cta" style={{ marginTop: 26 }}><StartDemo label="Play the clinic" /></div>
+          <h2>It also fills cancelled slots</h2>
+          <p>When someone cancels at 9 pm, the same agent offers the freed time to the waitlist and reads the answers in English, Kannada, Hindi and mixes of them. The first yes gets it, and the database refuses a second booking. On 59 messages kept aside for testing it did the right thing every time; keyword rules managed 71%.</p>
+          <div className="cta" style={{ marginTop: 26 }}><StartDemo label="Try it on a full clinic" /></div>
         </section>
       </main>
 

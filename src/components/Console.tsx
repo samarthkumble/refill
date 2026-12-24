@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import type { ClinicState } from "@/lib/state";
 import Book, { dayLabel, first, Lock, OPEN_CASE, t12, useTick, type Case } from "./Book";
@@ -23,8 +23,8 @@ const PAINFUL = "My tooth is hurting badly since last night, couldn't sleep. Any
 export default function Console({ id }: { id: string }) {
   const [s, setS] = useState<S | null>(null);
   const [err, setErr] = useState<string | null>(null);
-  const [ahead, setAhead] = useState(false);
   const [before, setBefore] = useState(false);
+  const [names, setNames] = useState(false);
   const [sel, setSel] = useState<string | null>(null);
   const [sheet, setSheet] = useState(false);
   const skew = useRef(0);
@@ -54,149 +54,181 @@ export default function Console({ id }: { id: string }) {
   }, [refresh]);
 
   const now = useCallback(() => Date.now() + skew.current, []);
+  const k = s?.cases[0];
+  const asked = useMemo(() => (s?.phones ?? []).filter((p) => p.ask?.status === "sent" || urgentAsked(k, p)), [s, k]);
+  // the phone moves on by itself to the next person who still has to answer, a moment after the last reply
+  const nextUp = asked.length && !asked.some((p) => p.id === sel) ? asked[0].id : null;
+  useEffect(() => { if (!nextUp) return; const t = setTimeout(() => setSel(nextUp), 1900); return () => clearTimeout(t); }, [nextUp]);
+
+  const winner = k?.status === "done" ? k.patientId : null;
+  useEffect(() => { if (!winner) return; const t = setTimeout(() => setSel(winner), 400); return () => clearTimeout(t); }, [winner]);
+
   if (!s) return <main className="opening">{err ? <span className="err">Couldn&apos;t open the clinic: {err}</span> : "Opening your clinic…"}</main>;
 
-  const k = s.cases[0];
   const act = async (body: object) => { try { await post(`/api/clinics/${id}/actions`, body); setErr(null); } catch (e) { setErr(e instanceof Error ? e.message : String(e)); } await refresh(); };
-  const openPhone = (pid: string) => { setSel(pid); setSheet(true); };
-  const pending = s.phones.filter((p) => p.ask?.status === "sent" || (k?.consent === "asked" && OPEN_CASE.includes(k.status) && p.id === k.patientId)).length;
-  const canPreview = !!k?.start && ["asking", "approval"].includes(k.status);
+  const openPhone = (pid: string) => { setSel(pid); setSheet(true); setTimeout(() => document.querySelector<HTMLElement>(".ph-chips button")?.focus({ preventScroll: true }), 60); };
   const pain = async () => {
     const p = s.phones.find((x) => x.name.startsWith("Arjun")) ?? s.phones[0];
-    openPhone(p.id);
+    setSel(p.id);
     await post(`/api/clinics/${id}/messages`, { patientId: p.id, body: PAINFUL, providerId: crypto.randomUUID() }).catch((e) => setErr(String(e)));
     refresh();
   };
+  const turn = k?.status === "approval" ? "clinic" : k?.status === "asking" && asked.length ? "phone" : null;
+  const up = asked.find((p) => p.id === sel) ?? asked[0];
 
   return (
     <div className={`console ${sheet ? "sheet-open" : ""}`}>
-      <Answer s={s} k={k} onApprove={() => { setAhead(false); act({ type: "approve_case", caseId: k!.id }); }} onStop={() => act({ type: "stop_case", caseId: k!.id })} onStart={pain} />
+      <header className="top">
+        <Link href="/" className="wordmark">Refill</Link>
+        <p>Finds a slot for urgent patients when the dental clinic is full</p>
+      </header>
+      <Steps k={k} />
+      <Guide s={s} k={k} up={up} onStart={pain} onOpen={openPhone} onPhones={() => setSheet(true)} />
       {err && <p className="err bar">{err}</p>}
-      <main className="desk">
-        <section className="pane-book" aria-label="Appointment book">
-          <header className="pane-h">
-            <h2>{dayLabel(`${s.day}T12:00:00+05:30`, s.clinic.tz)}</h2>
-            <div className="switch" role="group" aria-label="Which day to show">
-              {k?.status === "done" ? <>
-                <button aria-pressed={before} onClick={() => setBefore(true)}>Before</button>
-                <button aria-pressed={!before} onClick={() => setBefore(false)}>After</button>
-              </> : <>
-                <button aria-pressed={!ahead || !canPreview} onClick={() => setAhead(false)}>Now</button>
-                <button aria-pressed={ahead && canPreview} disabled={!canPreview} onClick={() => setAhead(true)}>With the plan</button>
-              </>}
-            </div>
-          </header>
-          <Book s={s} k={k} ahead={ahead && canPreview} before={before && k?.status === "done"} onFree={(a) => act({ type: "free", appointmentId: a })} />
+      <main className="stage">
+        <section className={`zone clinic ${turn === "clinic" ? "turn" : ""}`} aria-label="The clinic's screen">
+          <h2 className="zone-h">The clinic&apos;s screen <span>what the front desk and the dentist see</span></h2>
+          <div className="clinic-in">
+            <Decision s={s} k={k} onOpen={openPhone} onApprove={() => act({ type: "approve_case", caseId: k!.id })} onStop={() => act({ type: "stop_case", caseId: k!.id })} />
+            <section className="day" aria-label="Tomorrow's appointments">
+              <header>
+                <h3>{dayLabel(`${s.day}T12:00:00+05:30`, s.clinic.tz)}</h3>
+                {k?.status === "done" && <div className="switch" role="group" aria-label="Which day to show">
+                  <button aria-pressed={before} onClick={() => setBefore(true)}>Before</button>
+                  <button aria-pressed={!before} onClick={() => setBefore(false)}>After</button>
+                </div>}
+              </header>
+              <Book s={s} k={k} names={names} before={before && k?.status === "done"} onFree={names ? (a) => act({ type: "free", appointmentId: a }) : undefined} />
+              {k && <label className="names"><input type="checkbox" checked={names} onChange={(e) => setNames(e.target.checked)} /> Show every name</label>}
+            </section>
+          </div>
         </section>
-        <div className={`pane-people ${k ? "" : "idle"}`}>
-          <section className="pp" aria-label="Who was asked"><People s={s} k={k} now={now} onOpen={openPhone} /></section>
-          <section className="pl" aria-label="What happened"><Log s={s} /></section>
-        </div>
-        <aside className="pane-phone" aria-label="Patients' phones">
-          <button className="sheet-x" onClick={() => setSheet(false)}>Close the phones</button>
+        <aside className={`zone patients ${turn === "phone" ? "turn" : ""} ${turn === "clinic" ? "resting" : ""}`} aria-label="Patients' phones">
+          <h2 className="zone-h">The patients&apos; phones <span>WhatsApp</span></h2>
+          <button className="sheet-x" onClick={() => setSheet(false)}>Back to the clinic</button>
           <Phones s={s} k={k} id={id} sel={sel} setSel={setSel} onChange={refresh} />
         </aside>
       </main>
-      <button className="phone-tab" onClick={() => setSheet(true)}>Patients&apos; phones{pending > 0 && <b>{pending} waiting for you</b>}</button>
-      <details className="more">
-        <summary>More of the clinic: freed slots, the waitlist, and breaking the AI on purpose</summary>
-        <div className="more-in">
-          <Chaos s={s} onSet={(chaos) => act({ type: "settings", chaos, ttlSec: s.clinic.ttlSec })} />
-          <Refills s={s} now={now} />
-          <Waitlist s={s} id={id} onChange={refresh} />
-        </div>
-      </details>
+      <div className="below">
+        <Log s={s} />
+        <details className="more">
+          <summary>More of the clinic: cancelled slots, the waitlist, and what happens when the AI fails</summary>
+          <div className="more-in">
+            <Chaos s={s} onSet={(chaos) => act({ type: "settings", chaos, ttlSec: s.clinic.ttlSec })} />
+            <Refills s={s} now={now} />
+            <Waitlist s={s} id={id} onChange={refresh} />
+          </div>
+        </details>
+      </div>
     </div>
   );
 }
 
-// ---------------------------------------------------------------- the answer, first
+const urgentAsked = (k: Case | undefined, p: Phone) => !!k && k.patientId === p.id && k.consent === "asked" && ["planning", "asking"].includes(k.status);
 
-function Answer({ s, k, onApprove, onStop, onStart }: { s: S; k: Case | undefined; onApprove: () => void; onStop: () => void; onStart: () => void }) {
+// ---------------------------------------------------------------- where we are, in four steps
+
+const STEPS = ["A patient in pain writes in", "AI finds who could move", "Each of them says yes", "The dentist approves"];
+
+function Steps({ k }: { k: Case | undefined }) {
+  const at = !k ? 0 : { planning: 1, asking: 2, approval: 3, done: 4 }[k.status] ?? -1;
+  return (
+    <ol className={`steps ${at === 4 ? "all" : ""}`} aria-label="Progress">
+      {STEPS.map((x, i) => <li key={x} data-t={`Step ${i + 1} of 4: ${x}`} className={i < at ? "past" : i === at ? "here" : ""} aria-current={i === at ? "step" : undefined}><i>{i < at ? <Tick /> : i + 1}</i>{x}</li>)}
+    </ol>
+  );
+}
+const Tick = () => <svg width="13" height="11" viewBox="0 0 13 11" aria-hidden="true"><path d="M1.5 5.8 4.8 9 11.5 1.8" fill="none" stroke="currentColor" strokeWidth="2.4" /></svg>;
+
+// ---------------------------------------------------------------- the demo's own voice: who you are now. Never part of the clinic's screen
+
+function Guide({ s, k, up, onStart, onOpen, onPhones }: { s: S; k: Case | undefined; up: Phone | undefined; onStart: () => void; onOpen: (id: string) => void; onPhones: () => void }) {
+  const [busy, setBusy] = useState(false);
+  const n = up ? first(up.name) : "", tz = s.clinic.tz;
+  const start = up ? up.ask?.start ?? k?.start : null, at = start ? `${dayLabel(start, tz).split(" ")[0]} ${t12(start, tz)}` : "";
+  const [who, what, btn, go]: [string, string, string?, (() => void)?] =
+    !k ? ["You are Arjun.", "Your tooth hurts badly, and tomorrow is full.", "Write to the clinic", onStart]
+    : k.status === "asking" && up ? [`You are ${n}.`, up.id === k.patientId ? `The clinic can see you ${at}, if others agree. Does it suit you?` : `The clinic asks if you can come ${at} instead.`, `Answer as ${n}`, () => onOpen(up.id)]
+    : k.status === "approval" ? ["You are the dentist.", "Everyone has said yes. The last word is yours."]
+    : k.status === "done" ? ["That is the whole idea.", "Next time, let someone answer “only after 6” and watch it plan again."]
+    : OPEN_CASE.includes(k.status) ? ["Refill is working.", "Nothing for you to do."] : ["Finished.", "Nobody was moved."];
+  return (
+    <div className="guide" role="status">
+      <p><b>{who}</b> {what}</p>
+      {btn && <button className="btn" disabled={busy} onClick={() => { setBusy(true); go!(); setTimeout(() => setBusy(false), 1200); }}>{btn}</button>}
+      {k && !OPEN_CASE.includes(k.status) && <Link className="btn" href="/">Start again</Link>}
+      <button className="to-phones" onClick={onPhones}>Phones</button>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------- the one thing to read: who gets which time, and what it needs
+
+const SAID: Record<string, string> = { sent: "Waiting", asked: "Waiting", agreed: "Yes", yes: "Yes", moved: "Moved", booked: "Booked", declined: "No", conditional: "Another time", expired: "No reply", withdrawn: "Not needed" };
+
+function Decision({ s, k, onOpen, onApprove, onStop }: { s: S; k: Case | undefined; onOpen: (id: string) => void; onApprove: () => void; onStop: () => void }) {
   const [busy, setBusy] = useState(false);
   const tz = s.clinic.tz;
-  const live = k?.asks.filter((a) => ["sent", "agreed", "moved"].includes(a.status)) ?? [];
-  const missing = live.filter((a) => a.status === "sent").length + (k?.consent === "yes" ? 0 : 1);
-  const kept = s.appointments.filter((a) => a.leave).length;
-  const n = k ? first(k.patient) : "Arjun";
-  const time = k?.start ? t12(k.start, tz) : "";
-  const notes = s.appointments.filter((a) => a.note).length;
-  const [head, sub] =
-    !k ? ["Tomorrow is full.", `${n}'s tooth hurts and there is no free hour. Can anyone move?`]
-    : k.status === "planning" ? k.rounds ? ["Planning again.", "Someone's answer changed what is possible. Nothing has moved."] : [`Looking for room for ${n}.`, `Reading the front desk's ${notes} notes before asking anyone.`]
-    : k.status === "asking" ? [`${n} could be seen at ${time}.`, `${missing} answer${missing === 1 ? "" : "s"} still needed. ${kept} people were left alone because of their notes. Nothing has moved.`]
-    : k.status === "approval" ? [`${n} can be seen at ${time}.`, live.length ? "Everyone has said yes. The dentist decides." : `Nobody has to move, and ${n} said yes. The dentist decides.`]
-    : k.status === "done" ? [`Room made for ${n} at ${time}.`, live.length ? `${live.length} visit${live.length > 1 ? "s" : ""} moved at the same moment, each with a yes.` : "Nobody had to move."]
-    : k.status === "failed" ? [`No room without upsetting someone.`, "The front desk has been asked to call. Nobody's visit changed."]
-    : ["Stopped.", "Nobody's visit changed."];
   const press = async (f: () => void) => { setBusy(true); try { await f(); } finally { setTimeout(() => setBusy(false), 1500); } };
-  return (
-    <header className={`answer a-${k?.status ?? "idle"}`}>
-      <Link href="/" className="wordmark">Refill</Link>
-      <div className="answer-t" aria-live="polite"><h1>{head}</h1><p>{sub}</p></div>
-      <div className="answer-b">
-        {!k && <button className="btn ink" disabled={busy} onClick={() => press(onStart)}>Send Arjun&apos;s message</button>}
-        {k && OPEN_CASE.includes(k.status) && <>
-          <button className="btn ink" disabled={busy || k.status !== "approval"} onClick={() => press(onApprove)}>{k.status === "approval" ? "Approve as the dentist" : k.status === "planning" ? "Nothing to approve yet" : missing === 1 ? "1 answer missing" : `${missing} answers missing`}</button>
-          <button className="btn" disabled={busy} onClick={() => press(onStop)}>Stop</button>
-        </>}
-        {k && !OPEN_CASE.includes(k.status) && <Link className="btn" href="/">Start again</Link>}
-      </div>
-    </header>
-  );
-}
-
-// ---------------------------------------------------------------- who was asked, and who was left alone
-
-const SAID: Record<string, string> = { sent: "Asked", agreed: "Said yes", moved: "Moved", declined: "Said no", conditional: "Yes, but at another time", expired: "Did not answer", withdrawn: "Not needed any more" };
-
-function People({ s, k, now, onOpen }: { s: S; k: Case | undefined; now: () => number; onOpen: (id: string) => void }) {
-  useTick();
-  const tz = s.clinic.tz;
-  const kept = s.appointments.filter((a) => a.leave && a.status === "booked");
-  const day = (iso: string) => `${dayLabel(iso, tz).split(" ").slice(0, 1)} ${t12(iso, tz)}`;
-  const words = (pid: string, after: string, before?: string) => s.phones.find((p) => p.id === pid)?.messages.filter((m) => m.dir === "in" && new Date(m.at) > new Date(after) && (!before || new Date(m.at) < new Date(before))).at(-1)?.body;
+  const booked = s.appointments.filter((a) => a.status === "booked").length;
+  const clock = (iso: string) => t12(iso, tz).replace(" ", "\u00a0"); // a time never breaks over two lines
+  const day = (iso: string) => `${dayLabel(iso, tz).split(" ")[0]}\u00a0${clock(iso)}`;
   if (!k) return (
-    <div className="people-empty">
-      <h2>How this works</h2>
-      <p>You play the patients. Send Arjun&apos;s message and watch the agent read the notes on the strips, leave some people alone, and ask others.</p>
-      <p>Answer as them. Try <i>only after 6</i>: it has to plan again.</p>
-      <p>Nothing in the book moves until everyone has said yes and you approve as the dentist.</p>
-    </div>
+    <section className="decide" aria-live="polite">
+      <h1>Arjun is in pain. Tomorrow is full.</h1>
+      <p className="lead">He is on the waitlist for a root canal, one hour. All {booked} visits tomorrow are taken.</p>
+      <p className="lead">Refill can ask the right people to move. Nobody is moved without a yes.</p>
+    </section>
   );
-  const why = s.trace.find((t) => { const d = t.data as { caseId?: string; why?: string; by?: string }; return d?.caseId === k.id && t.kind === "asked" && d.by === "planner"; })?.data as { why?: string } | undefined;
+  const n = first(k.patient), time = k.start ? clock(k.start) : "";
   const seen = new Set<string>();
-  const rows = [...k.asks].reverse().filter((a) => !seen.has(a.appointmentId) && seen.add(a.appointmentId)).reverse();
-  const waited = (iso: string) => mmss(Math.max(0, Math.round((now() - new Date(iso).getTime()) / 1000)));
+  const rows = [...k.asks].reverse().filter((a) => !seen.has(a.appointmentId) && seen.add(a.appointmentId)).sort((a, b) => +new Date(a.was) - +new Date(b.was));
+  const inPlan = rows.filter((a) => ["sent", "agreed", "moved"].includes(a.status)), out = rows.filter((a) => !inPlan.includes(a));
+  const waiting = inPlan.filter((a) => a.status === "sent").length + (k.consent === "yes" ? 0 : 1);
+  const kept = s.appointments.filter((a) => a.leave && a.status === "booked");
+  const did = s.trace.filter((t) => (t.data as { caseId?: string })?.caseId === k.id);
+  const why = (did.find((t) => t.kind === "asked" && (t.data as { by?: string }).by === "planner")?.data as { why?: string } | undefined)?.why;
+  const said = (pid: string, from: string) => s.phones.find((p) => p.id === pid)?.messages.filter((m) => m.dir === "in" && new Date(m.at) > new Date(from)).at(-1)?.body;
+  const and = (xs: string[]) => xs.length < 2 ? xs.join("") : `${xs.slice(0, -1).join(", ")} and ${xs.at(-1)}`;
+  const names = (st: string) => inPlan.filter((a) => a.status === st).map((a) => first(a.patient));
+  const listed = s.waitlist.find((w) => w.patient === k.patient)?.notes;
+  const total = inPlan.length + 1, long = k.minutes === 60 ? "1 hour" : `${k.minutes} minutes`, treatment = k.proc.replace(/ treatment$/i, "").toLowerCase(), notes = s.appointments.filter((a) => a.note).length;
+  const [head, sub] =
+    k.status === "planning" ? k.rounds ? ["That time does not work. Looking for another way.", "Nothing has moved."] : [`Looking for a slot for ${n}…`, `The AI reads the front desk's ${notes} notes first, so the wrong people are never asked.`]
+    : k.status === "asking" ? names("sent").length ? [`${n} can have ${time} if ${and(names("sent"))} ${names("sent").length === 1 ? "agrees" : "agree"} to move.`, `${k.proc} takes ${long}. Nothing moves until everyone has answered.`] : [`${inPlan.length ? `${and(names("agreed"))} agreed. ` : ""}Does ${time} suit ${n}?`, `${k.proc} takes ${long}. Nothing moves until everyone has answered.`]
+    : k.status === "approval" ? [`Give ${n} ${time}?`, `A ${treatment}, ${long}, with ${k.dentist}. ${inPlan.length ? `${and(names("agreed"))} agreed to move.` : "Nobody has to move."}`]
+    : k.status === "done" ? [`${n} will be seen at ${time}.`, `One more ${treatment} in a full day. At this demo clinic's prices, that is ${inr(k.price)}.`]
+    : k.status === "failed" ? [`No slot found for ${n}.`, "The front desk has been asked to call. Nobody's visit changed."]
+    : ["The day stays as it was.", `Nobody's visit changed. The front desk has been asked to call ${n}.`];
+  const open = OPEN_CASE.includes(k.status);
+  const row = (key: string, pid: string, name: string, what: ReactNode, status: string, quote?: string) => (
+    <li key={key} className={`ask ${status}`}><button onClick={() => onOpen(pid)}><b>{name}</b><span>{what}</span><em>{["agreed", "yes", "moved", "booked"].includes(status) && <Tick />}{SAID[status]}</em>{quote && <q>{quote}</q>}</button></li>
+  );
   return (
-    <div className="people">
-      <h2>Who has to say yes</h2>
-      <ol>
-        <li className={`p-row urgent ${k.status === "done" ? "moved" : k.consent}`}>
-          <button onClick={() => onOpen(k.patientId)}><b>{first(k.patient)}</b></button>
-          <span className="p-move">{k.start && k.consent !== "none" ? <strong>{day(k.start)}</strong> : "no time yet"}</span>
-          <span className="p-said">{k.status === "done" ? "Booked" : k.consent === "yes" ? "Said yes" : k.consent === "asked" && OPEN_CASE.includes(k.status) ? <>Asked <time>{waited(k.consentAt!)}</time></> : "Needs urgent care"}</span>
-          <q>{(k.consentAt && words(k.patientId, k.consentAt)) || k.words}</q>
-        </li>
-        {rows.map((a) => {
-          const earlier = k.asks.filter((x) => x.appointmentId === a.appointmentId && x.id !== a.id && x.status === "conditional").at(-1);
-          const said = words(a.patientId, a.sentAt) ?? (earlier && words(a.patientId, earlier.sentAt, a.sentAt));
-          return (
-            <li key={a.id} className={`p-row ${a.status}`}>
-              <button onClick={() => onOpen(a.patientId)}><b>{first(a.patient)}</b></button>
-              <span className="p-move">{["sent", "agreed", "moved"].includes(a.status) ? <><s>{day(a.was)}</s> <strong>{day(a.start)}</strong></> : <>stays at {day(a.was)}</>}</span>
-              <span className="p-said">{SAID[a.status]}{a.status === "sent" && <> <time>{waited(a.sentAt)}</time></>}</span>
-              {said && <q>{said}</q>}
-            </li>
-          );
-        })}
-      </ol>
-      {why?.why && OPEN_CASE.includes(k.status) && <p className="p-why"><b>Why them</b> {why.why}</p>}
-      {kept.length > 0 && <>
-        <h2>Left alone</h2>
-        <ul className="kept">{kept.map((a) => <li key={a.id}><Lock /><b>{first(a.patient)}</b> <span>{a.leave}</span></li>)}</ul>
+    <section className={`decide d-${k.status}`} aria-live="polite">
+      <h1>{head}</h1>
+      <p className="lead">{sub}</p>
+      {k.status === "approval" && <dl className="facts"><div><dt>{n} wrote</dt><dd>{k.words}</dd></div>{listed && <div><dt>On the waitlist</dt><dd>{listed}</dd></div>}</dl>}
+      {k.status === "approval" && <>
+        <div className="act">
+          <button className="btn ink big" disabled={busy} onClick={() => press(onApprove)}>Yes, give {n} {time}</button>
+          <button className="btn big" disabled={busy} onClick={() => press(onStop)}>No, keep the day as it is</button>
+        </div>
+        <p className="hint">If you say no, everyone keeps their visit and the front desk is asked to call {n}.</p>
       </>}
-    </div>
+      {k.start && (open || k.status === "done") && <ul className="asks">
+        {row("u", k.patientId, n, <>gets <strong>{day(k.start)}</strong></>, k.status === "done" ? "booked" : k.consent === "yes" ? "yes" : "asked")}
+        {inPlan.map((a) => row(a.id, a.patientId, first(a.patient), <>{day(a.was)} <i aria-label="to">→</i> <strong>{day(a.start)}</strong></>, a.status))}
+        {out.map((a) => row(a.id, a.patientId, first(a.patient), <>keeps {day(a.was)}</>, a.status, said(a.patientId, a.sentAt)))}
+      </ul>}
+      {k.status === "done" && <p className="result">{inPlan.length} {inPlan.length === 1 ? "visit" : "visits"} moved. None cancelled. No phone calls.</p>}
+      {k.status === "asking" && <div className="act"><span>{total - waiting} of {total} answered</span><button className="btn quiet" disabled={busy} onClick={() => press(onStop)}>Stop asking</button></div>}
+      {k.status === "asking" && why && <p className="reason"><b>Why them?</b> {why}</p>}
+      {kept.length > 0 && <details className="alone" key={k.status === "asking" ? "open" : "shut"} open={k.status === "asking"}>
+        <summary>The AI read the front desk&apos;s notes and left {kept.length} {kept.length === 1 ? "person" : "people"} alone</summary>
+        <ul>{kept.map((a) => <li key={a.id}><Lock /><b>{first(a.patient)}</b> <span>{a.leave}</span></li>)}</ul>
+      </details>}
+    </section>
   );
 }
 
@@ -209,8 +241,8 @@ function Log({ s }: { s: S }) {
   const tz = s.clinic.tz;
   if (!s.trace.length) return null;
   return (
-    <details className="log" open>
-      <summary><h2>What happened</h2></summary>
+    <details className="log">
+      <summary>Every step so far: what the AI did, and what code did</summary>
       <ol>
         {s.trace.map((t) => {
           const src = (t.data as { source?: string })?.source;
@@ -229,7 +261,7 @@ function Log({ s }: { s: S }) {
 function Chaos({ s, onSet }: { s: S; onSet: (v: number) => void }) {
   return (
     <section className="block">
-      <h2>Break the AI</h2>
+      <h2>When the AI fails</h2>
       <p>Make AI calls fail on purpose. Notes nobody could read protect their patients, only a plain yes counts, and nothing is booked twice.</p>
       <div className="switch" role="group" aria-label="Share of AI calls that fail">
         {[0, 0.5, 0.9].map((v) => <button key={v} aria-pressed={Math.abs(s.clinic.chaos - v) < 0.01} onClick={() => onSet(v)}>{v ? `${v * 100}% fail` : "Working"}</button>)}
@@ -297,6 +329,18 @@ function Refills({ s, now }: { s: S; now: () => number }) {
 
 // ---------------------------------------------------------------- phones
 
+/** For a judge who does not read Kannada or Hindi: what a message says, in a few English words. */
+const GLOSS: Record<string, string> = {
+  move_ask: "Asks if this visit can move to the new time, because another patient needs urgent care", move_wait: "Thanks. Keep your visit for now, we will confirm", move_why: "It is your choice; your visit stays unless you say yes",
+  move_done: "Confirmed: your visit is at the new time", move_keep: "No change needed, your visit stays", move_noted: "Understood, we will look for a time that fits", declined_keep: "No problem, your visit stays", handoff: "The front desk will reply shortly",
+  offer: "An earlier slot is free. Reply yes to take it", offer_new: "A slot is free. Reply yes to book it", taken: "Sorry, that slot was just taken", booked: "Booked", booked_moved: "Booked at the earlier time", expired: "That slot is no longer free", cancelled: "Your visit is cancelled",
+};
+const MEANS: Record<string, string> = {
+  "hallu novu tumba ide, naale yavaga adru banni antira?": "Kannada: my tooth hurts a lot, can you see me any time tomorrow?", "sari, aagutte": "Kannada: fine, that works", "beda, nanage aagalla": "Kannada: no, I can't",
+  "haan theek hai": "Hindi: yes, fine", "kal hi chahiye, 6 baje ke baad": "Hindi: I need it tomorrow itself, after 6", "nahi, mera time mat badlo": "Hindi: no, don't change my time", "nale 5 ge baralla, sorry": "Kannada: can't come at 5 tomorrow, sorry",
+  "kal nahi aa paungi, cancel kar dijiye": "Hindi: I can't come tomorrow, please cancel", "haan done, aa jaunga": "Hindi: yes, I'll come", "houdu, barteeni": "Kannada: yes, I'll come",
+};
+
 function suggestions(p: Phone, tz: string, urgentAsked: boolean): string[] {
   const local: Record<string, { yes: string; no: string; cancel: string; ask: string }> = {
     es: { yes: "Sí, me lo quedo", no: "No, gracias", cancel: "Lo siento, mañana no puedo ir. Cancele la cita, por favor", ask: "Hola, ¿tienen algo libre antes? Gracias" },
@@ -325,10 +369,11 @@ function Phones({ s, k, id, sel, setSel, onChange }: { s: S; k: Case | undefined
   const [text, setText] = useState("");
   const [waiting, setWaiting] = useState<Record<string, number>>({});
   const [err, setErr] = useState<string | null>(null);
+  const [all, setAll] = useState(false);
   const body = useRef<HTMLDivElement>(null);
+  const part = new Set(k ? [k.patientId, ...k.asks.map((a) => a.patientId)] : []); // only the people in this story, until you ask for more
   const cur = s.phones.find((p) => p.id === sel) ?? s.phones[0];
   const outCount = useMemo(() => Object.fromEntries(s.phones.map((p) => [p.id, p.messages.filter((m) => m.dir === "out").length])), [s.phones]);
-  const urgentAsked = (p: Phone) => !!k && k.patientId === p.id && k.consent === "asked" && ["planning", "asking"].includes(k.status);
 
   useEffect(() => { body.current?.scrollTo({ top: body.current.scrollHeight, behavior: "smooth" }); }, [cur?.id, cur?.messages.length]);
 
@@ -342,24 +387,24 @@ function Phones({ s, k, id, sel, setSel, onChange }: { s: S; k: Case | undefined
     catch (e) { setErr(e instanceof Error ? e.message : String(e)); }
   };
   const movedTo = s.cases.flatMap((c) => c.asks).find((a) => a.patientId === cur.id && a.status === "moved")?.start;
-  const status = urgentAsked(cur) ? "is asked if the time suits" : cur.ask ? (cur.ask.status === "agreed" ? "said yes to moving" : "is asked to move") : cur.offer ? "has a slot offer" : cur.booking ? `${dayLabel(cur.booking.start, s.clinic.tz)}, ${t12(cur.booking.start, s.clinic.tz)}` : movedTo ? `moved to ${dayLabel(movedTo, s.clinic.tz)}, ${t12(movedTo, s.clinic.tz)}` : "on the waitlist";
+  const status = cur.booking ? `Visit: ${dayLabel(cur.booking.start, s.clinic.tz)}, ${t12(cur.booking.start, s.clinic.tz)}` : movedTo ? `Visit: ${dayLabel(movedTo, s.clinic.tz)}, ${t12(movedTo, s.clinic.tz)}` : s.waitlist.some((w) => w.patient === cur.name && w.status === "active") ? "On the waitlist" : "No visit booked";
   return (
     <div className="phones">
-      <h2>Patients&apos; phones <span>you play them</span></h2>
       <div className="who" role="tablist" aria-label="Whose phone">
-        {s.phones.map((p) => {
-          const ping = p.offer || p.ask?.status === "sent" || urgentAsked(p);
+        {s.phones.filter((p) => all || p.id === cur.id || part.has(p.id)).map((p) => {
+          const ping = p.ask?.status === "sent" || p.offer || urgentAsked(k, p);
           return <button key={p.id} role="tab" aria-selected={p.id === cur.id} className={ping ? "ping" : ""} onClick={() => setSel(p.id)}>{first(p.name)}{ping && <i>waiting for an answer</i>}</button>;
         })}
+        {!all && k && <button className="others" onClick={() => setAll(true)}>Other patients</button>}
       </div>
       <div className="phone">
-        <div className="ph-head"><b>{cur.name}</b><span>{LANG[cur.lang]}, {status}</span></div>
+        <div className="ph-head"><b>{cur.name}</b><span>Writes in {LANG[cur.lang]}. {status}</span></div>
         <div className="ph-body" ref={body}>
           {cur.messages.length === 0 && <p className="ph-empty">No messages yet. Tap one below, or type anything in any language.</p>}
-          {cur.messages.map((m, i) => <div key={i} className={`bubble ${m.dir}`}>{m.body}<time>{t12(m.at, s.clinic.tz)}</time></div>)}
+          {cur.messages.map((m, i) => <div key={i} className={`bubble ${m.dir}`}>{m.body}{cur.lang !== "en" && m.dir === "out" && m.template && GLOSS[m.template] && <small>{GLOSS[m.template]}</small>}<time>{t12(m.at, s.clinic.tz)}</time></div>)}
           {waiting[cur.id] != null && (outCount[cur.id] ?? 0) <= waiting[cur.id] && <p className="typing">The clinic is reading…</p>}
         </div>
-        <div className="ph-chips">{suggestions(cur, s.clinic.tz, urgentAsked(cur)).map((x) => <button key={x} onClick={() => sendMsg(x)}>{x}</button>)}</div>
+        <div className={`ph-chips ${k?.status === "approval" ? "hush" : ""}`}>{suggestions(cur, s.clinic.tz, urgentAsked(k, cur)).map((x) => <button key={x} onClick={() => sendMsg(x)}>{x}{x in MEANS && <small>{MEANS[x]}</small>}</button>)}</div>
         <form className="ph-input" onSubmit={(e) => { e.preventDefault(); sendMsg(text); }}>
           <input value={text} onChange={(e) => setText(e.target.value)} placeholder={`Write as ${first(cur.name)}`} aria-label={`Write as ${cur.name}`} maxLength={500} />
           <button disabled={!text.trim()}>Send</button>

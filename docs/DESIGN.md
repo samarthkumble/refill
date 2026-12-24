@@ -7,6 +7,22 @@ Nothing in it moves until everyone has said yes. Then every strip slides at the 
 The switchboard makes the algorithm the hero and the desk makes the staff the hero; the book makes the outcome the hero.
 The direction came out of a session with ChatGPT; the rules below, the type and the build are ours.
 
+## One look must answer three questions (24 Dec, after our own user called the first version messy)
+
+1. **What is this?** One sentence beside the name, on every screen: "Finds a slot for urgent patients when the dental clinic is full".
+2. **What is happening?** Four steps across the top, and one headline that names the people: "Arjun can have 12:30 pm if Kavya and Nisha agree to move".
+3. **What do I do now?** Exactly one filled button. Whoever has to act carries the words "Your turn".
+
+So there are two places and they never mix: the clinic's screen, and the patients' phones. In the day view a visit that plays no part
+is a plain grey block without a name; only the people in the story have names. The step-by-step record is one click away, not on the page.
+
+Who looks at it, and what they came for:
+- **Front desk:** who is still to answer, and who was left alone and why.
+- **Dentist:** the treatment, the length, the patient's own words, who agreed, and a real yes and a real no.
+- **Owner:** what was gained, what moved, what was not cancelled.
+
+We tested this by showing only screenshots to a reader who knew nothing about the project, and fixing what they misread.
+
 ## Colour: one job each
 
 | Name | Hex | Its only job |
@@ -29,9 +45,9 @@ Headline 800 at 40 to 76 px, answers 700 at 24 to 34 px, strips 15 px, nothing s
 
 ## Behaviour
 
-- Answer first: the top line says what is true now ("Tomorrow is full", "Arjun can be seen at 12:30 pm", "Room made").
-- Waiting is part of the show: the notes are read one by one on the strips, and unanswered questions count the seconds.
-- One switch shows the day now and the day with the plan.
+- Answer first: the headline says what is true now, and names the people it depends on.
+- Waiting is part of the show: the visits with a note light up one by one while the AI reads them.
+- After the move, one switch shows the day before and after.
 - The agent's steps are written as what it did and why, each marked AI or Code.
 - Reduced motion shows the end state at once.
 

@@ -120,7 +120,7 @@ export function solve(w: World, need: Need, facts: Facts, o: { agreed?: Move[]; 
       for (const g of agreed.values()) if (!moves.some((m) => m.bookingId === g.bookingId && m.dentistId === g.dentistId && m.start.getTime() === g.start.getTime())) cost += 4;
       const key = moves.map((m) => m.bookingId).sort().join("|");
       const prev = best.get(key);
-      if (!prev || prev.cost > cost) best.set(key, { urgent, moves, cost: Math.round(cost * 100) / 100 });
+      if (!prev || prev.cost > cost + 0.01) best.set(key, { urgent, moves, cost: Math.round(cost * 100) / 100 });
       return;
     }
     const [b, ...rest] = queue;
