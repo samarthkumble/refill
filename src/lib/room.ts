@@ -188,7 +188,7 @@ export async function think(db: Db, caseId: string) {
       const known = l.days!.length || l.from || l.to;
       // Hours or dates we cannot use, or "only at certain times" without a time: then nobody asks them.
       const unusable = (n.from && !l.from) || (n.to && !l.to) || (n.days.length && !l.days!.length) || (n.verdict === "ask_only_at_those_times" && !known);
-      const read: NoteRead = { leave: n.verdict === "leave_alone" || !!unusable, because: n.because.trim().slice(0, 80) || "see the note", limits: known ? [l] : [] };
+      const read: NoteRead = { leave: n.verdict === "leave_alone" || !!unusable, because: n.because.trim().slice(0, 80).replace(/[\s.]+$/, "") || "see the note", limits: known ? [l] : [] };
       b.leave = read.leave ? read.because : null; b.noteLimits = [...read.limits, ...(b.noteLimits ?? [])];
       await db.q("update appointments set note_read = $2 where id = $1", [b.id, JSON.stringify(read)]);
     }
