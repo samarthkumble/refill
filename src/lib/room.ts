@@ -220,8 +220,10 @@ export async function think(db: Db, caseId: string) {
   const describe = (x: Plan, i: number) => `P${i + 1}: ${first(p.name)} at ${t(x.urgent.start)} with ${dn.get(x.urgent.dentistId)}. ${x.moves.length ? `Ask ${x.moves.length}: ` : "Nobody has to move."}` +
     x.moves.map((m) => { const b = byId.get(m.bookingId)!; return `${key.get(b.id)} ${first(b.name)} (${b.proc}${b.note ? `; note: ${b.note}` : ""}) from ${t(b.start)} to ${t(m.start)} with ${dn.get(m.dentistId)}${agreed.some((a) => moveKey(a) === moveKey(m)) ? " [already agreed]" : ""}`; }).join("; ");
   const soon = w.bookings.filter((b) => b.start < s.latest && b.end > need.earliest);
+  // from the first moment the clinic is open: a prompt without the current minute can be answered from the cache
+  const opens = at(w.days[0], OPEN, c.tz), from = need.earliest > opens ? need.earliest : opens;
   const view = {
-    need: `${first(p.name)}: ${pr.name}, ${pr.minutes} minutes, between ${t(need.earliest)} and ${t(s.latest)}. Their words: """${s.words}"""`,
+    need: `${first(p.name)}: ${pr.name}, ${pr.minutes} minutes, between ${t(from)} and ${t(s.latest)}. Their words: """${s.words}"""`,
     bookings: soon.map((b) => `${key.get(b.id)} | ${dn.get(b.dentistId)} | ${t(b.start)}-${fmtTime(b.end, c.tz)} | ${first(b.name)} | ${b.proc} | ${b.fixed ? `not asked: ${b.fixed}` : b.leave ? `not asked: ${b.leave}` : "can be asked"}${b.note ? ` | note: ${b.note}` : ""}`).join("\n"),
     facts: "", plans: "", log,
   };
