@@ -60,7 +60,7 @@ export async function loadWorld(db: Db, c: Clinic, caseId: string | null, now = 
               exists (select 1 from asks k where k.appointment_id = a.id and k.status in ('sent', 'agreed') and k.case_id is distinct from $4::uuid) as elsewhere,
               exists (select 1 from asks k where k.appointment_id = a.id and k.status in ('declined', 'expired') and k.case_id is distinct from $4::uuid) as refused
        from appointments a join patients p on p.id = a.patient_id join procedures pr on pr.code = a.procedure_code
-       where a.clinic_id = $1 and a.status = 'booked' and a.during && tstzrange($2::timestamptz, $3::timestamptz) order by lower(a.during), a.dentist_id`,
+       where a.clinic_id = $1 and a.status = 'booked' and a.during && tstzrange($2::timestamptz, $3::timestamptz) order by lower(a.during), (select d.name from dentists d where d.id = a.dentist_id), a.id`,
       [c.id, now.toISOString(), end.toISOString(), caseId]),
     db.q<{ dentist_id: string; start: Date; end: Date }>(
       `select k.dentist_id, lower(k.during) as start, upper(k.during) as "end" from asks k join cases s on s.id = k.case_id
