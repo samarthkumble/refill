@@ -6,8 +6,9 @@ import { render, type TemplateName } from "./messages";
 import { claim, enqueue, fail, finish, type Job } from "./queue";
 import { addMin, at, fmtDay, fmtTime, local, toMin, type Lang } from "./time";
 import { detectLang, LANG_NAME } from "./lang";
+import { dangerIn } from "./planner";
 import { triage, type Intent } from "./triage";
-import { askFor, handleAskReply, handleUrgentReply, helpInPain, think, timeoutAsk, timeoutConsent, wakeCases } from "./room";
+import { askFor, handleAskReply, emergency, handleUrgentReply, helpInPain, think, timeoutApproval, timeoutAsk, timeoutConsent, wakeCases } from "./room";
 
 // ---------------------------------------------------------------- rows
 
@@ -427,6 +428,10 @@ async function handleInbound(db: Db, messageId: string) {
   // The patient in pain is asked too: does the time we found suit them?
   if ((!offer || offer.status !== "sent") && await handleUrgentReply(db, c, p, m.body, m.created_at)) return;
 
+  // Whatever else a message says, danger words come first: "cancel, I cannot breathe" is not a cancellation to be thanked for.
+  const danger = dangerIn(m.body);
+  if (danger !== "none") return emergency(db, c, p, danger, "their own words", "rules");
+
   const r = await triage(db, m.body, { offer: describe(offer), booking: describe(booking) }, c.chaos_llm_fail_rate);
   const it: Intent = r.intent;
   await trace(db, { clinicId: c.id, actor: "triage", kind: "intent", ms: r.meta.ms,
@@ -476,6 +481,7 @@ async function run(db: Db, job: Job) {
     case "next_wave": return nextWave(db, pl.openingId, pl.wave);
     case "close": return closeOpening(db, pl.openingId, pl.why ?? "timer");
     case "think": return think(db, pl.caseId);
+    case "approval_timeout": return timeoutApproval(db, pl.caseId, Number(pl.version));
     case "consent_timeout": return timeoutConsent(db, pl.caseId, pl.start);
     case "ask_timeout": return timeoutAsk(db, pl.askId);
     case "deliver": {

@@ -19,6 +19,7 @@ import { dentistName, getClinic, getPatient, inQuietHours, openSlot, proc, send,
 const HORIZON_DAYS = 5;      // how far ahead a moved visit may land
 const MAX_ROUNDS = 6;        // plans per case before a person takes over
 const MAX_ASKED = 8;         // people asked per case, ever
+const APPROVAL_MIN = 120;     // how long the dentist has to decide before everyone is let go
 const CONSENT_MIN = 45;      // how long the urgent patient gets before a person calls them instead
 const STEPS = 5;             // tool calls per round
 const ANSWER_MIN = 15;       // how long a patient gets to answer before their visit is left alone
@@ -54,8 +55,8 @@ export async function loadWorld(db: Db, c: Clinic, caseId: string | null, now = 
   const end = at(days[days.length - 1], CLOSE, c.tz);
   const [dentists, rows, holds] = await Promise.all([
     db.q<{ id: string; name: string; does: string[] | null }>("select id, name, does from dentists where clinic_id = $1 order by name", [c.id]),
-    db.q<{ id: string; patient_id: string; name: string; dentist_id: string; code: string; proc: string; start: Date; end: Date; note: string; note_read: NoteRead | null; travel_min: number; moved: boolean; urgent: boolean; elsewhere: boolean; refused: boolean }>(
-      `select a.id, a.patient_id, p.name, a.dentist_id, a.procedure_code as code, pr.name as proc, lower(a.during) as start, upper(a.during) as "end", a.note, a.note_read, a.urgent, p.travel_min,
+    db.q<{ id: string; patient_id: string; name: string; dentist_id: string; code: string; proc: string; start: Date; end: Date; note: string; note_read: NoteRead | null; told: Limit[]; travel_min: number; moved: boolean; urgent: boolean; elsewhere: boolean; refused: boolean }>(
+      `select a.id, a.patient_id, p.name, a.dentist_id, a.procedure_code as code, pr.name as proc, lower(a.during) as start, upper(a.during) as "end", a.note, a.note_read, a.told, a.urgent, p.travel_min,
               a.moved_at is not null as moved,
               exists (select 1 from asks k where k.appointment_id = a.id and k.status in ('sent', 'agreed') and k.case_id is distinct from $4::uuid) as elsewhere,
               exists (select 1 from asks k where k.appointment_id = a.id and k.status in ('declined', 'expired') and k.case_id is distinct from $4::uuid) as refused
@@ -70,7 +71,7 @@ export async function loadWorld(db: Db, c: Clinic, caseId: string | null, now = 
     now, tz: c.tz, open: OPEN, close: CLOSE, days, dentists,
     bookings: rows.map((r): Booking => ({
       id: r.id, patientId: r.patient_id, name: r.name, dentistId: r.dentist_id, code: r.code, proc: r.proc, start: r.start, end: r.end, note: r.note, travelMin: r.travel_min,
-      leave: r.note_read?.leave ? r.note_read.because : null, noteLimits: r.note_read?.limits,
+      leave: r.note_read?.leave ? r.note_read.because || "see the note" : null, noteLimits: r.note_read ? [...r.note_read.limits, ...r.told] : r.told.length ? r.told : undefined, unread: !!r.note && !r.note_read,
       fixed: NEVER_MOVE[r.code] ?? (r.urgent ? "room was just made for them" : r.refused ? "already said no to moving this visit" : r.moved ? "already moved once for someone else" : r.elsewhere ? "is being asked for another patient"
         : r.start.getTime() < now.getTime() + (r.travel_min + 60) * 60_000 ? "starts too soon to change" : null),
     })),
@@ -125,7 +126,7 @@ export async function wakeCases(t: Db, clinicId: string, why: string): Promise<b
 }
 
 /** A danger sign is never a scheduling question: hospital first, and a person calls. */
-async function emergency(db: Db, c: Clinic, p: Patient, sign: string, gloss: string, source: string, ms?: number) {
+export async function emergency(db: Db, c: Clinic, p: Patient, sign: string, gloss: string, source: string, ms?: number) {
   await send(db, c, p, "emergency");
   await say(db, { clinic_id: c.id, id: "" }, "supervisor", "emergency", `Front desk, call ${first(p.name)} now: ${sign.replace("_", " ")} (${gloss}). Told to go to hospital; nothing was booked`, { source }, ms);
 }
@@ -162,13 +163,6 @@ export async function think(db: Db, caseId: string) {
   const c = await getClinic(db, s.clinic_id), p = await getPatient(db, s.patient_id);
   const now = new Date();
   const asks = await asksOf(db, s.id);
-  const resume = inQuietHours(c, now);
-  if (resume) { // nobody is woken up to be asked a favour
-    if (s.rounds === 0) await send(db, c, p, "urgent_night", { time: fmtTime(resume, c.tz, p.lang) });
-    await say(db, s, "supervisor", "quiet_hours", `Quiet hours: ${first(p.name)} knows, and the others are asked from ${fmtTime(resume, c.tz)}`);
-    await enqueue(db, { clinicId: c.id, kind: "think", payload: { caseId: s.id }, runAt: resume, dedupeKey: `think:${s.id}:${s.version}:quiet` });
-    return;
-  }
   if (s.latest <= addMin(now, 30)) return giveUp(db, s, "the time ran out");
   if (s.rounds >= MAX_ROUNDS || new Set(asks.map((a) => a.patient_id)).size >= MAX_ASKED) return giveUp(db, s, "enough people have been asked");
 
@@ -185,7 +179,7 @@ export async function think(db: Db, caseId: string) {
   const label = (b: Booking) => `${first(b.name)} (${b.leave})`;
 
   // The notes are read once, together, and kept as facts on the booking. A note nobody could read protects its patient.
-  const unread = w.bookings.filter((b) => b.note && !b.fixed && b.leave === null && b.noteLimits === undefined);
+  const unread = w.bookings.filter((b) => b.unread && !b.fixed);
   if (unread.length) {
     const r = await readNotes(db, { days: w.days.map((d) => `${d} = ${fmtDay(at(d, "12:00", c.tz), c.tz)}`).join(", "),
       notes: unread.map((b) => ({ key: key.get(b.id)!, visit: `${first(b.name)}, ${b.proc}, ${t(b.start)}`, note: b.note })) }, c.chaos_llm_fail_rate);
@@ -194,8 +188,8 @@ export async function think(db: Db, caseId: string) {
       const n = got.get(key.get(b.id)!);
       if (!n) { b.leave = "note not read yet"; continue; }
       const l: Limit = { days: n.days.filter((d) => w.days.includes(d)), from: HHMM(n.from), to: HHMM(n.to) };
-      const read: NoteRead = { leave: n.leave_alone, because: n.because.slice(0, 80), limits: l.days!.length || l.from || l.to ? [l] : [] };
-      b.leave = read.leave ? read.because : null; b.noteLimits = read.limits;
+      const read: NoteRead = { leave: n.leave_alone, because: n.because.trim().slice(0, 80) || "see the note", limits: l.days!.length || l.from || l.to ? [l] : [] };
+      b.leave = read.leave ? read.because : null; b.noteLimits = [...read.limits, ...(b.noteLimits ?? [])];
       await db.q("update appointments set note_read = $2 where id = $1", [b.id, JSON.stringify(read)]);
     }
     await say(db, s, "reader", "notes", r.ok ? `Read ${unread.length} front-desk notes. Leaves alone ${unread.filter((b) => b.leave).map(label).join(", ") || "nobody"}`
@@ -213,6 +207,13 @@ export async function think(db: Db, caseId: string) {
     return who?.length ? `the only way left would mean asking ${who.map((b) => `${first(b.name)}${b.note ? ` (${b.note})` : ""}`).join(" and ")}, which is your decision` : "no way to make room without breaking someone's limits";
   };
   if (!plans.length) return giveUp(db, s, lastResort(), facts);
+  const resume = inQuietHours(c, now);
+  if (resume && plans[0].moves.length) { // nobody is woken up to be asked a favour; a time that is simply free can still be offered
+    if (s.rounds === 0) await send(db, c, p, "urgent_night", { time: fmtTime(resume, c.tz, p.lang) });
+    await say(db, s, "supervisor", "quiet_hours", `Quiet hours: ${first(p.name)} knows, and the others are asked from ${fmtTime(resume, c.tz)}`);
+    await enqueue(db, { clinicId: c.id, kind: "think", payload: { caseId: s.id }, runAt: resume, dedupeKey: `think:${s.id}:${s.version}:quiet` });
+    return;
+  }
   await say(db, s, "matcher", "search", `${plans.length} way${plans.length > 1 ? "s" : ""} to make room; the best asks ${plans[0].moves.length || "nobody"}`, { plans: plans.length, solverMs }, solverMs);
 
   const log: string[] = [];
@@ -312,6 +313,7 @@ async function applyPlan(db: Db, s: Case, c: Clinic, p: Patient, plan: Plan, fac
 }
 
 async function readyForDentist(t: Db, s: Case, c: Clinic, p: Patient, plan: Plan) {
+  await enqueue(t, { clinicId: c.id, kind: "approval_timeout", payload: { caseId: s.id, version: s.version }, runAt: addMin(new Date(), APPROVAL_MIN), dedupeKey: `approve:${s.id}:${s.version}` });
   await say(t, s, "supervisor", "approval", `${plan.moves.length ? `Everyone agreed. ` : `${first(p.name)} agreed. `}Waiting for the dentist to approve: ${first(p.name)} at ${fmtDay(plan.urgent.start, c.tz)} ${fmtTime(plan.urgent.start, c.tz)}`);
 }
 
@@ -361,6 +363,18 @@ export async function handleUrgentReply(db: Db, c: Clinic, p: Patient, text: str
     await x.q("update cases set status = 'planning', consent = 'none' where id = $1", [s.id]);
     await bump(x, s, facts);
     return true;
+  });
+}
+
+/** The dentist has not decided: people who said yes are not kept waiting for ever. */
+export async function timeoutApproval(db: Db, caseId: string, version: number) {
+  await db.tx(async (t) => {
+    const s = await getCase(t, caseId, true);
+    if (s.status !== "approval" || s.version !== version) return;
+    await close(t, s, "failed");
+    const p = await getPatient(t, s.patient_id);
+    await send(t, await getClinic(t, s.clinic_id), p, "urgent_no");
+    await say(t, s, "supervisor", "failed", `Nobody approved the plan in ${APPROVAL_MIN / 60} hours, so everyone keeps their visit. Front desk, please call ${first(p.name)}`);
   });
 }
 
@@ -456,7 +470,10 @@ export async function handleAskReply(db: Db, c: Clinic, p: Patient, ask: Ask, te
     // a no, a condition, or a change of mind after a yes
     const facts: Facts = { ...s.facts, refused: [...s.facts.refused], limits: { ...s.facts.limits } };
     const cond = (v.answer === "conditional" || hasLimit) && hasLimit && !v.unmet;
-    if (cond) facts.limits[a.appointment_id] = [...(facts.limits[a.appointment_id] ?? []), lim];
+    if (cond) {
+      facts.limits[a.appointment_id] = [...(facts.limits[a.appointment_id] ?? []), lim];
+      await x.q("update appointments set told = told || $2::jsonb where id = $1", [a.appointment_id, JSON.stringify([lim])]); // remembered for the next urgent patient too
+    }
     else if (!facts.refused.includes(a.appointment_id)) facts.refused.push(a.appointment_id);
     await respond(cond ? "conditional" : "declined");
     await note("reply", cond ? `can move, but only ${words(lim)}` : v.unmet ? `wants something we cannot promise: ${v.gloss}` : "says no");

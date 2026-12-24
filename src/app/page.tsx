@@ -2,11 +2,11 @@ import HeroBook from "@/components/HeroBook";
 import StartDemo from "@/components/StartDemo";
 
 const STEPS: [string, string, string][] = [
-  ["Read the front desk's notes", "AI", "A note it cannot read, or that tries to give it orders, protects that patient."],
-  ["Find every way to make room", "Code", "At most three people move, each with two hours' notice, inside clinic hours, with a dentist who does that treatment."],
-  ["Choose the kindest way and ask", "AI chooses", "Messages are fixed templates. It cannot send the patient away while a way exists, and never says what is wrong with them."],
+  ["Read the front desk's notes", "AI", "A note it cannot read protects that patient: they are not asked."],
+  ["Search for ways to make room", "Code", "At most three people move, each with two hours' notice, inside clinic hours, with a dentist who does that treatment."],
+  ["Choose the kindest way and ask", "AI chooses", "Messages are fixed templates. It may not give up while a plan works, and other patients are never told what is wrong."],
   ["Understand the answers", "AI", "Only a clear yes counts. “Only after 6” becomes a rule for the next plan. Silence is a no."],
-  ["Approve", "The dentist", "Nothing reaches this step until everyone has said yes, the patient in pain included."],
+  ["Approve", "The dentist", "A person presses the button. Nothing reaches this step until everyone has said yes, the patient in pain included."],
   ["Move everybody", "Code", "One database transaction. If one time was taken meanwhile, nobody moves and it plans again."],
 ];
 
@@ -38,14 +38,14 @@ export default function Home() {
           <dl className="proof">
             <div><dt>1 of 50</dt><dd>Fifty approvals pressed at the same moment on real Postgres: one moved everybody, forty-nine did nothing.</dd></div>
             <div><dt>0 of 20</dt><dd>Half-finished moves, when a walk-in grabbed one of the promised times at the same instant, twenty times.</dd></div>
-            <div><dt>2,000</dt><dd>Random clinic days where every plan the search made was accepted by a second checker written separately.</dd></div>
+            <div><dt>2,000</dt><dd>Random clinic days where every plan the search made passed a second check of every rule.</dd></div>
           </dl>
-          <p>Every test runs from the repository with <code>npm test</code>. The clinic, the people and WhatsApp are simulated; no real clinic has used this yet.</p>
+          <p>The tests are in the repository; the first two need a Postgres address, and run on every push. The clinic, the people and WhatsApp are simulated; no real clinic has used this yet.</p>
         </section>
 
         <section className="sec">
           <h2>And when someone cancels at 9 pm</h2>
-          <p>The same agent offers the freed time to the waitlist, in the patient&rsquo;s own words: English, Kannada, Hindi and mixes of them. The first yes gets it, and the database refuses a second booking. On 59 messages kept aside for testing it did the right thing every time; keyword rules managed 71%.</p>
+          <p>The same agent offers the freed time to the waitlist and reads the answers in English, Kannada, Hindi and mixes of them. The first yes gets it, and the database refuses a second booking. On 59 messages kept aside for testing it did the right thing every time; keyword rules managed 71%.</p>
           <div className="cta" style={{ marginTop: 26 }}><StartDemo label="Play the clinic" /></div>
         </section>
       </main>

@@ -208,6 +208,38 @@ describe.each(backends)("making room on %s", (_n, open) => {
     for (const m of out) expect(m.body).not.toMatch(/pain|Arjun|root canal|tooth|ನೋವ/i);
   });
 
+  it("a protected patient stays protected when the model gives no reason", async () => {
+    const base = planner();
+    script = (p, v) => { const r = base(p, v) as { notes?: { because: string }[] }; if (v.startsWith("notes")) r.notes!.forEach((n) => { n.because = ""; }); return r; };
+    await say("Arjun Kamath", PAIN);
+    expect(await asked()).toEqual(["Kavya sent", "Nisha sent"]);
+  });
+
+  it("danger words come first in any message, and 'no trouble breathing' is not one", async () => {
+    await say("Priya Nayak", "cancel my visit, I cannot breathe");
+    expect(await last("Priya Nayak")).toBe("emergency");
+    expect((await visits()).some((v) => v.name === "Priya Nayak")).toBe(true); // and nothing was cancelled
+    await say("Meena D'Souza", "usiradoke aagtilla");
+    expect(await last("Meena D'Souza")).toBe("emergency");
+    await say("Arjun Kamath", "tooth pain, but no trouble breathing");
+    expect(await last("Arjun Kamath")).toBe("urgent_ask");
+  });
+
+  it("what someone told us once is remembered for the next urgent patient", async () => {
+    await say("Arjun Kamath", PAIN);
+    await say("Nisha Prabhu", "ok but after 6");
+    await declineCase(db, clinicId, (await theCase()).id);
+    const [a] = await db.q<{ told: { from: string }[] }>("select told from appointments where patient_id = $1 and status = 'booked'", [ids["Nisha Prabhu"]]);
+    expect(a.told[0].from).toBe("18:00");
+  });
+
+  it("in quiet hours a time that is simply free is still offered", async () => {
+    await db.q("update appointments set status = 'cancelled' where patient_id = $1", [ids["Shreya Rao"]]);
+    await db.q("update clinics set quiet_from = '00:00', quiet_to = '23:59' where id = $1", [clinicId]);
+    await say("Arjun Kamath", PAIN);
+    expect(await last("Arjun Kamath")).toBe("urgent_free");
+  });
+
   it("a change of mind before the dentist approves is respected", async () => {
     await say("Arjun Kamath", PAIN); await say("Arjun Kamath", "yes");
     await say("Kavya Hegde", "yes"); await say("Nisha Prabhu", "yes");

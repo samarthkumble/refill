@@ -74,6 +74,7 @@ export default function Book({ s, k, ahead, before = false, onFree }: { s: S; k:
   return (
     <div className={`book ${reading ? "is-reading" : ""} ${tray ? "has-tray" : ""}`} style={{ ["--cols" as string]: s.dentists.length }}>
       <div className="book-head"><span />{s.dentists.map((d) => <b key={d.id}>{d.name}</b>)}</div>
+      {done && strips.some((x) => x.off) && <p className="elsewhere">Now on another day: {strips.filter((x) => x.off).map((x) => `${x.name}, ${x.off}`).join("; ")}</p>}
       <div className="book-page" style={{ height: y(CLOSE) + 8 }}>
         {hours.map((h) => <div key={h} className="rule" style={{ top: y(h) }}><span>{h % 720 === 0 ? 12 : (h / 60) % 12}{h >= 720 ? " pm" : " am"}</span></div>)}
         <div className="strips">
@@ -85,7 +86,7 @@ export default function Book({ s, k, ahead, before = false, onFree }: { s: S; k:
             const word = x.kind === "sent" ? "Asked" : x.kind === "agreed" ? "Said yes" : x.kind === "moved" ? "Moved" : x.kind === "refill" ? "Refilled" : x.kind === "freed" ? "Freed" : null;
             return (
               <div key={x.key} className={`strip ${x.kind} ${size} ${x.off ? "off" : ""} ${x.reading ? "reading" : ""} ${x.leave ? "kept" : ""}`}
-                style={{ ["--c" as string]: x.col, top: x.kind === "waiting" ? -58 : y(x.from), height: h - 2, ["--d" as string]: `${Math.max(0, x.from - OPEN) * 1.6}ms` }}>
+                title={x.note || undefined} style={{ ["--c" as string]: x.col, top: x.kind === "waiting" ? -58 : y(x.from), height: h - 2, ["--d" as string]: `${Math.max(0, x.from - OPEN) * 1.6}ms` }}>
                 <p className="l1">{x.time && <time>{x.time}</time>}<b>{x.name}</b><span>{x.kind === "waiting" ? `needs a ${x.proc.toLowerCase()}. No room yet` : x.proc}</span></p>
                 {(x.leave || x.note) && <p className="l2">{x.leave ? <><Lock />{x.leave}</> : x.note}</p>}
                 {x.leave && size === "one" && <Lock />}

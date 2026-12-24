@@ -165,6 +165,7 @@ create index if not exists trace_clinic_idx on trace (clinic_id, id);
 alter table appointments add column if not exists note text not null default '';      -- what the front desk knows about this visit
 alter table appointments add column if not exists moved_at timestamptz;              -- moved once already for someone else: not asked again
 alter table appointments add column if not exists note_read jsonb;                  -- the note as facts, read once: {leave, because, limits}
+alter table appointments add column if not exists told jsonb not null default '[]';    -- when this patient told us they can come; kept for next time
 alter table appointments add column if not exists urgent boolean not null default false; -- room was made for this visit: never moved again
 alter table clinics add column if not exists closed_on date[] not null default '{}'; -- holidays: nobody is moved to or seen on these days
 alter table dentists add column if not exists does text[];                           -- treatments this dentist does; null = all

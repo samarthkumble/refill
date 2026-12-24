@@ -88,10 +88,10 @@ export default function Console({ id }: { id: string }) {
           </header>
           <Book s={s} k={k} ahead={ahead && canPreview} before={before && k?.status === "done"} onFree={(a) => act({ type: "free", appointmentId: a })} />
         </section>
-        <section className="pane-people" aria-label="Who was asked">
-          <People s={s} k={k} now={now} onOpen={openPhone} />
-          <Log s={s} />
-        </section>
+        <div className={`pane-people ${k ? "" : "idle"}`}>
+          <section className="pp" aria-label="Who was asked"><People s={s} k={k} now={now} onOpen={openPhone} /></section>
+          <section className="pl" aria-label="What happened"><Log s={s} /></section>
+        </div>
         <aside className="pane-phone" aria-label="Patients' phones">
           <button className="sheet-x" onClick={() => setSheet(false)}>Close the phones</button>
           <Phones s={s} k={k} id={id} sel={sel} setSel={setSel} onChange={refresh} />

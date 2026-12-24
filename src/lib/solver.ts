@@ -10,7 +10,7 @@ export type RoomDentist = { id: string; name: string; does: string[] | null }; /
 export type Booking = {
   id: string; patientId: string; name: string; dentistId: string; code: string; proc: string;
   start: Date; end: Date; note: string; travelMin: number; fixed: string | null; // why it may not be moved, or null
-  leave?: string | null; noteLimits?: Limit[];             // what the front desk's note means, read once and kept as facts
+  leave?: string | null; noteLimits?: Limit[]; unread?: boolean; // what the front desk's note means, read once and kept as facts
 };
 export type Limit = { days?: string[]; from?: string; to?: string }; // dates "YYYY-MM-DD" and clinic times "HH:MM"
 export type Need = { patientId: string; code: string; minutes: number; dentistId: string | null; earliest: Date; latest: Date;

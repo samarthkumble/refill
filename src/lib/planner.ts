@@ -82,10 +82,15 @@ const DANGERS: [RegExp, NeedRead["danger"]][] = [
   [/\b(can'?t|cannot|can not|unable to|trouble|difficulty|hard to|not able to)\W+(\w+\W+){0,2}breath/i, "breathing"],
   [/\b(can'?t|cannot|can not|unable to|trouble|difficulty|hard to|not able to)\W+(\w+\W+){0,2}swallow/i, "swallowing"],
   [/\bbleed\w*\W+(\w+\W+){0,3}(a lot|won'?t stop|not stop\w*|non.?stop)/i, "bleeding"],
-  [/\b(swell\w*|swollen)\W+(\w+\W+){0,3}(neck|eye|throat)/i, "spreading_swelling"],
+  [/\b(swell\w*|swollen)\W+(\w+\W+){0,3}(neck|eye|throat)|\b(neck|eye|throat)\W+(\w+\W+){0,3}(swell\w*|swollen)/i, "spreading_swelling"],
+  [/(usiraa?d\w*|usiru|ಉಸಿರ\S*)\s+(\S+\s+){0,2}(kashta|aagalla|agalla|aagtilla|agtilla|ಕಷ್ಟ|ಆಗ\S*)|(saans|saas|साँस|सांस)\s+(\S+\s+){0,3}(nahi|nahin|dikkat|takleef|taklif|नहीं|दिक्कत|तकलीफ)/i, "breathing"],
+  [/(nungakk?e|nungalu|ನುಂಗ\S*)\s+(\S+\s+){0,2}(kashta|aagalla|agalla|aagtilla|agtilla|ಕಷ್ಟ|ಆಗ\S*)|(nigal\w*|निगल\S*)\s+(\S+\s+){0,3}(nahi|nahin|dikkat|takleef|नहीं|दिक्कत|तकलीफ)/i, "swallowing"],
 ];
-/** Danger words are looked for by code as well, in every message, whatever the model says about it. */
-export const dangerIn = (text: string): NeedRead["danger"] => DANGERS.find(([r]) => r.test(text))?.[1] ?? "none";
+/** Danger words are looked for by code as well, in every message, whatever the model says about it. "No trouble breathing" is not one. */
+export const dangerIn = (text: string): NeedRead["danger"] => {
+  const t = text.replace(/\b(no|not having|without|don'?t have|do not have)( any)? (trouble|difficulty|problem)s?( in| with)? (breathing|swallowing)/gi, "");
+  return DANGERS.find(([r]) => r.test(t))?.[1] ?? "none";
+};
 export const needRules = (text: string): NeedRead =>
   ({ pain: PAIN.test(text), danger: dangerIn(text), from: null, to: null, late_minutes: null, gloss: PAIN.test(text) ? "says they are in pain" : "unclear" });
 
