@@ -35,7 +35,7 @@ describe("the comparison", () => {
   it("runs the product versions to an end, and nobody is moved without a yes", async () => {
     for (const day of days.slice(0, 4)) for (const arm of ["ignore", "skip", "full"] as const) {
       const o = await runDay(none, day, arm);
-      if (process.env.SHOW) process._rawDebug(day.id, arm, day.possible, o.seated, o.end, o.asked.length, o.harmful, o.moved, o.log.join("\n  "));
+      if (process.env.SHOW) console.log(day.id, arm, day.possible, o.seated, o.end, o.asked.length, o.harmful, o.moved, o.log.join("\n  "));
       expect(["done", "failed"], `${arm} day ${day.id}: ${o.end}`).toContain(o.end);
       expect(o.noConsent).toEqual([]);
       expect(o.seated).toBe(o.end === "done");
