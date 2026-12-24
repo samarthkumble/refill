@@ -44,7 +44,7 @@ if (existsSync("eval/room/runs2.json") && set === "days") {
   const t = row("reader", 99, two);
   out.push("", "## Second run: no planner, new note reader (notes-v3)", "", "The prompt was changed after reading the first run's failures, so these 40 days are no longer unseen for it. That is why the reader was also checked on 45 unseen notes, below.", "",
     ...HEAD, line(row("reader")).replace(NAME.reader, "First run: reads the notes (v1), no planner"), line(t).replace(NAME.reader, "**Second run: what we ship**"),
-    "", `Seated on ${t.onPossible} of the ${possible.size} days where a fair way exists. Missed: day ${two.filter((r) => !r.seated && possible.has(r.day)).map((r) => r.day).join(" and day ")}, both after enough people had said no or not answered.`);
+    "", `Seated on ${t.onPossible} of the ${possible.size} days where a fair way exists. Missed: day ${two.filter((r) => !r.seated && possible.has(r.day)).map((r) => r.day).join(" and day ")}, why: ${two.filter((r) => !r.seated && possible.has(r.day)).map((r) => `day ${r.day}, ${r.asked.length} people asked, ${/: ([^:]+)\. Nobody/.exec(r.log.at(-1)!)?.[1] ?? r.end}`).join("; ")}.`);
 }
 type P = [number, string, string | null, string | null];
 const np = JSON.parse(readFileSync("eval/room/notes-preds.json", "utf8")) as Record<string, P[]>, bank = JSON.parse(readFileSync("eval/room/notes-fresh2.json", "utf8")) as NoteItem[];

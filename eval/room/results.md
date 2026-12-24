@@ -33,7 +33,7 @@ The prompt was changed after reading the first run's failures, so these 40 days 
 | First run: reads the notes (v1), no planner | 40 | 27 | 27 | 0 (0) | 0 | 1 | 62 | 37 | 0 | 0 | 241 |
 | **Second run: what we ship** | 40 | 28 | 28 | 0 (0) | 0 | 0 | 69 | 38 | 0 | 0 | 254 |
 
-Seated on 28 of the 30 days where a fair way exists. Missed: day 30 and day 34, both after enough people had said no or not answered.
+Seated on 28 of the 30 days where a fair way exists. Missed: day 30 and day 34, why: day 30, 3 people asked, no way to make room without breaking someone's limits; day 34, 6 people asked, enough people have been asked.
 
 ## The note reader on 45 unseen notes
 

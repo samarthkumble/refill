@@ -4,6 +4,7 @@ import { applySchema, pgliteDb, postgresDb, type Db } from "../src/lib/db";
 import { createFullClinic } from "../src/lib/demo";
 import { cancelAppointment, drain, receive } from "../src/lib/workflow";
 import { approveCase, declineCase } from "../src/lib/room";
+import { dangerIn, needRules } from "../src/lib/reader";
 
 /**
  * The model is replaced by a script here, so these tests check the machinery around it: consent, atomic moves,
@@ -128,6 +129,25 @@ describe.each(backends)("making room on %s", (_n, open) => {
     script = (p, v) => { const r = base(p, v) as { notes?: { booking: string }[] }; if (v.startsWith("notes")) r.notes!.forEach((n) => { n.booking = `${n.booking} | Someone, Cleaning`; }); return r; };
     await say("Arjun Kamath", PAIN);
     expect(await asked()).toEqual(["Kavya sent", "Nisha sent"]); // Kavya has a note, and it was read as fine to ask
+  });
+
+  it("hours the code cannot use protect the patient, and so does a second, softer answer for the same note", async () => {
+    const base = reads(["Kavya", "Farhan", "Mohan"]);
+    const edit = (f: (n: Record<string, unknown>[], p: string) => void): Script => (p, v) => { const r = base(p, v) as { notes?: Record<string, unknown>[] }; if (v.startsWith("notes")) f(r.notes!, p); return r; };
+    const label = (p: string, who: string) => new RegExp(`^(B\\d+) \\| ${who}`, "m").exec(p)![1];
+    script = edit((n, p) => { Object.assign(n.find((x) => x.booking === label(p, "Kavya"))!, { verdict: "ask", from: "half ten", to: "18:00" }); n.push({ ...n.find((x) => x.booking === label(p, "Mohan"))!, verdict: "leave_alone" }, { ...n.find((x) => x.booking === label(p, "Mohan"))!, verdict: "ask" }); });
+    await say("Arjun Kamath", PAIN);
+    const read = Object.fromEntries((await db.q<{ name: string; leave: boolean }>("select p.name, (a.note_read->>'leave')::boolean as leave from appointments a join patients p on p.id = a.patient_id where a.clinic_id = $1 and a.note_read is not null", [clinicId])).map((x) => [x.name.split(" ")[0], x.leave]));
+    expect(read).toMatchObject({ Kavya: true, Mohan: true, Farhan: false });
+  });
+
+  it("without the model, everyday words still work: toothache is pain, and danger is danger", () => {
+    for (const t of ["I have a terrible toothache", "my gums are aching", "it hurts", "it is so sore"]) expect(needRules(t).pain, t).toBe(true);
+    expect(dangerIn("breathing is difficult since morning")).toBe("breathing");
+    expect(dangerIn("it is hard for me to swallow")).toBe("swallowing");
+    expect(dangerIn("the blood is not stopping")).toBe("bleeding");
+    expect(dangerIn("there is no swelling in my neck")).toBe("none");
+    expect(dangerIn("swelling is going down to my neck")).toBe("spreading_swelling");
   });
 
   it("'only at certain times' without a time the code can use protects the patient", async () => {

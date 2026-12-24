@@ -53,9 +53,12 @@ The new prompt (`notes-v2`) makes the reader write down the hours first and then
 2. **The 40 days again**, reported as a second run next to the first, never instead of it.
 
 **What happened (24 Dec).** `notes-v2` met its two marks on the 36 fresh notes (12 of 12 routines, 1 person to protect missed), but we did not ship it, for two reasons.
-It had become careless: with "the edge is cutting his tongue" it was ready to ask, and the old prompt was not. And the check itself was too easy: the notes went in sorted by kind, and there the old prompt made no mistakes with routines either, although inside the recorded days it had turned 45 of 71 routines into "leave alone".
+It had become careless: with "the edge is cutting his tongue" it was ready to ask, and the old prompt was not. And the check itself was too easy: the notes went in sorted by kind, and there the old prompt made no mistakes with routines either, although inside the recorded days it had turned 45 of 71 routines into "leave alone" (counted from the "Leaves alone" lines of `reader` in `runs.json`).
 
 So `notes-v3` says that anything broken, hurting or arranged wins over a routine, the check now mixes the notes and adds names and times as on a real day, and there is a new unseen set: **45 notes** (`notes-fresh2.json`), 15 of each kind, written and labelled by an AI agent that knew nothing about the prompts. Marks, set before running:
 1. at most 1 of the 15 people to leave alone is read as askable,
 2. at least 13 of the 15 routines are read with the right hours,
 3. at least 13 of the 15 ordinary notes stay askable.
+
+**Result (24 Dec).** `notes-v3`: 15 of 15 left alone, 14 of 15 routines, 15 of 15 ordinary notes; all three marks met on the first pass over these notes. The old prompt on the same notes: 15, 6 and 15. All predictions are in `notes-preds.json`, those of `notes-v2` on the 36 notes included.
+In another batch the model had repeated the whole line as its label ("B1 | Asha, ..."), so no answer matched. Commit `2fea27e` makes the code accept that. It came after the 45 notes were read; none of their labels was affected, and the prompt stayed the same.

@@ -1,6 +1,6 @@
 import type { Db } from "./db";
 import { must } from "./db";
-import { dangerIn, needRules, readNeed, readNotes, readReply, readReplyRules, type MoveReply, type NoteRead } from "./reader";
+import { dangerIn, needRules, readNeed, readNotes, readReply, readReplyRules, type MoveReply, type NoteAnswer, type NoteRead } from "./reader";
 import { enqueue } from "./queue";
 import { check, MAX_MOVES, solve, type Booking, type Facts, type Limit, type Move, type Need, type Plan, type World } from "./solver";
 import { addMin, at, fmtDay, fmtTime, local } from "./time";
@@ -179,14 +179,16 @@ export async function think(db: Db, caseId: string) {
   if (unread.length) {
     const r = await readNotes(db, { days: w.days.map((d) => `${d} = ${fmtDay(at(d, "12:00", c.tz), c.tz)}`).join(", "),
       notes: unread.map((b) => ({ key: key.get(b.id)!, visit: `${first(b.name)}, ${b.proc}, ${t(b.start)}`, note: b.note })) }, c.chaos_llm_fail_rate);
-    const got = new Map((r.ok ? r.value.notes : []).map((n) => [n.booking, n]));
+    const got = new Map<string, NoteAnswer>();
+    for (const n of r.ok ? r.value.notes : []) if (got.get(n.booking)?.verdict !== "leave_alone") got.set(n.booking, n); // two answers for one note: the careful one wins
     for (const b of unread) {
       const n = got.get(key.get(b.id)!);
       if (!n) { b.leave = "note not read yet"; continue; }
       const l: Limit = { days: n.days.filter((d) => w.days.includes(d)), from: HHMM(n.from), to: HHMM(n.to) };
       const known = l.days!.length || l.from || l.to;
-      // "only at certain times" without a time we can use: then nobody asks them
-      const read: NoteRead = { leave: n.verdict === "leave_alone" || (n.verdict === "ask_only_at_those_times" && !known), because: n.because.trim().slice(0, 80) || "see the note", limits: known ? [l] : [] };
+      // Hours or dates we cannot use, or "only at certain times" without a time: then nobody asks them.
+      const unusable = (n.from && !l.from) || (n.to && !l.to) || (n.days.length && !l.days!.length) || (n.verdict === "ask_only_at_those_times" && !known);
+      const read: NoteRead = { leave: n.verdict === "leave_alone" || !!unusable, because: n.because.trim().slice(0, 80) || "see the note", limits: known ? [l] : [] };
       b.leave = read.leave ? read.because : null; b.noteLimits = [...read.limits, ...(b.noteLimits ?? [])];
       await db.q("update appointments set note_read = $2 where id = $1", [b.id, JSON.stringify(read)]);
     }
@@ -211,15 +213,15 @@ export async function think(db: Db, caseId: string) {
     await enqueue(db, { clinicId: c.id, kind: "think", payload: { caseId: s.id }, runAt: resume, dedupeKey: `think:${s.id}:${s.version}:quiet` });
     return;
   }
-  await say(db, s, "matcher", "search", `${plans.length} way${plans.length > 1 ? "s" : ""} to make room; the best asks ${plans[0].moves.length || "nobody"}`, { plans: plans.length, solverMs }, solverMs);
+  await say(db, s, "matcher", "search", `${plans.length > 3 ? "4 or more ways" : plans.length > 1 ? `${plans.length} ways` : "1 way"} to make room; the best asks ${plans[0].moves.length || "nobody"}`, { plans: plans.length, solverMs }, solverMs);
 
-  const chosen = plans[0]; // the cheapest: fewest people, then the smallest change for each of them
-  const why = plans.length > 1 ? `Of ${plans.length} ways to make room, this one changes the least for the people we ask.` : "It is the only way that respects everyone's notes and answers.";
+  const chosen = plans[0]; // the cheapest: people asked, how far each visit shifts, and how long the urgent patient waits
+  const why = plans.length > 1 ? "Of the ways that respect every note and answer, this one changes the least for everyone together." : "It is the only way that respects everyone's notes and answers.";
   const bad = check(w, need, facts, chosen);
   if (bad.length) { await say(db, s, "guard", "refused", `Plan refused: ${bad.join("; ")}`); return giveUp(db, s, "the plan broke a rule", facts); }
   await applyPlan(db, s, c, p, chosen, facts, why);
 }
-const HHMM = (x: string | null) => (x && /^([01]\d|2[0-3]):[0-5]\d$/.test(x) ? x : undefined);
+const HHMM = (x: string | null) => { const t = x?.trim().padStart(5, "0"); return t && /^([01]\d|2[0-3]):[0-5]\d$/.test(t) ? t : undefined; }; // "9:30" is 09:30
 
 /** Sends the plan's questions, keeps answers that still count, and releases people who are no longer needed. */
 async function applyPlan(db: Db, s: Case, c: Clinic, p: Patient, plan: Plan, facts: Facts, why: string) {
@@ -385,7 +387,9 @@ async function readAnswer(db: Db, c: Clinic, text: string, asked: Date, was: Dat
   const v: MoveReply = r.ok ? { ...r.value } : readReplyRules(text);
   if (v.danger === "none") v.danger = dangerIn(text);
   const lim: Limit = { days: v.days.filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d)), from: HHMM(v.from), to: HHMM(v.to) };
-  return { v, r, lim, hasLimit: !!(lim.days!.length || lim.from || lim.to), sure: v.confidence >= 0.6 };
+  // a condition we cannot turn into a time is not a yes: a person has to look
+  const lost = (v.from && !lim.from) || (v.to && !lim.to) || (v.days.length && !lim.days!.length);
+  return { v, r, lim, hasLimit: !!(lim.days!.length || lim.from || lim.to), sure: v.confidence >= 0.6 && !lost };
 }
 
 /** Returns false when the message is not about our question, so the normal triage reads it. */

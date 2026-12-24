@@ -128,7 +128,7 @@ const urgentAsked = (k: Case | undefined, p: Phone) => !!k && k.patientId === p.
 
 // ---------------------------------------------------------------- where we are, in four steps
 
-const STEPS = ["A patient in pain writes in", "AI finds who could move", "Each of them says yes", "The dentist approves"];
+const STEPS = ["A patient in pain writes in", "Refill finds who could move", "Each of them says yes", "The dentist approves"];
 
 function Steps({ k }: { k: Case | undefined }) {
   const at = !k ? 0 : { planning: 1, asking: 2, approval: 3, done: 4 }[k.status] ?? -1;

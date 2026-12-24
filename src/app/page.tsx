@@ -59,7 +59,7 @@ export default function Home() {
 
         <section className="sec">
           <h2>It also fills cancelled slots</h2>
-          <p>When someone cancels at 9 pm, the same agent offers the freed time to the waitlist and reads the answers in English, Kannada, Hindi and mixes of them. The first yes gets it, and the database refuses a second booking. On 59 messages kept aside for testing it did the right thing every time; keyword rules managed 71%.</p>
+          <p>When someone cancels at 9 pm, the same assistant offers the freed time to the waitlist and reads the answers in English, Kannada, Hindi and mixes of them. The first yes gets it, and the database refuses a second booking. On 59 messages kept aside for testing it did the right thing every time; keyword rules managed 71%.</p>
           <div className="cta" style={{ marginTop: 26 }}><StartDemo label="Try it on a full clinic" /></div>
         </section>
       </main>

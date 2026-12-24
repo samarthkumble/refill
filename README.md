@@ -53,7 +53,7 @@ flowchart LR
 
 ### Does reading the notes help? Does an AI planner? (`npm run eval:room`, [rules](eval/room/README.md), [full results](eval/room/results.md))
 
-A simulation: 40 made-up clinic days, all full, with 621 front-desk notes the AI had never seen and patients whose answers were fixed and hidden in advance. The days, the scoring script and five pass marks were committed before the first run, and the first result of every day stands. On 30 of the 40 days a fair way exists.
+A simulation: 40 made-up clinic days, all full, and patients whose answers were fixed and hidden in advance. I wrote 72 different front-desk notes for it, none of them in any prompt; they appear 621 times, and the AI read 473 of those (root canals and extractions never move, so their notes are not read). The days, the scoring script and five pass marks were committed before the first run, and the first result of every day stands, including 12 that were recorded before a crash in the test itself was repaired. On 30 of the 40 days a fair way exists.
 
 | Version (same AI model, same patients) | Patients in pain seen | People asked who should have been left alone | People asked |
 |---|---|---|---|
@@ -74,7 +74,9 @@ Nobody was moved without a yes, and no day ended half changed, in any version.
 | Before | 15/15 | 6/15 | 15/15 |
 | **Now** | **15/15** | **14/15** | **15/15** |
 
-That "someone" was an AI agent, not a receptionist, and all days are simulated.
+That "someone" was an AI agent, not a receptionist, and all days are simulated. While checking, we also found that the model sometimes repeats a whole line as its label; the code now handles that, and the prompt did not change.
+
+**Still open:** the rules also promise a plain AI agent with calendar tools on days 1 to 20. It needs more AI calls than the free tier gives in a day, so it has not been run yet.
 
 ### When many things happen at once (real Postgres 16, `test/race.test.ts`, `test/room.test.ts`)
 
