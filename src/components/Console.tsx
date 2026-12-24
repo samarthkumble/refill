@@ -56,6 +56,7 @@ export default function Console({ id }: { id: string }) {
 
   const now = useCallback(() => Date.now() + skew.current, []);
   const k = s?.cases[0];
+  const [called, setCalled] = useState<number | null>(null);
   const asked = useMemo(() => (s?.phones ?? []).filter((p) => p.ask?.status === "sent" || urgentAsked(k, p)), [s, k]);
   // the phone moves on by itself to the next person who still has to answer, a moment after the last reply
   const nextUp = asked.length && !asked.some((p) => p.id === sel) ? asked[0].id : null;
@@ -77,6 +78,7 @@ export default function Console({ id }: { id: string }) {
   const turn = k?.status === "approval" ? "clinic" : k?.status === "asking" && asked.length ? "phone" : null;
   const up = asked.find((p) => p.id === sel) ?? asked[0];
 
+  const alarm = alarmIn(s);
   return (
     <div className={`console ${sheet ? "sheet-open" : ""}`}>
       <header className="top">
@@ -89,6 +91,7 @@ export default function Console({ id }: { id: string }) {
       <main className="stage">
         <section className={`zone clinic ${turn === "clinic" ? "turn" : ""}`} aria-label="The clinic's screen">
           <h2 className="zone-h">The clinic&apos;s screen <span>what the front desk and the dentist see</span></h2>
+          {alarm && alarm.id !== called && <p className="alarm" role="alert"><b>Call {alarm.patient} now.</b> {ALARM[alarm.sign] ?? "A danger sign"} in a message to the clinic. Refill told {alarm.patient} to go to a hospital and booked nothing. <button onClick={() => setCalled(alarm.id)}>Called</button></p>}
           <div className="clinic-in">
             <Decision s={s} k={k} onOpen={openPhone} onApprove={() => act({ type: "approve_case", caseId: k!.id })} onStop={() => act({ type: "stop_case", caseId: k!.id })} onDesk={(appointmentId, ask) => act({ type: "desk_says", appointmentId, ask })} onAnyway={() => act({ type: "ask_anyway", caseId: k!.id })} />
             <section className="day" aria-label="Tomorrow's appointments">
@@ -129,6 +132,13 @@ export default function Console({ id }: { id: string }) {
     </div>
   );
 }
+
+/** The newest danger sign: it stays until a person says they have called. */
+const ALARM: Record<string, string> = { breathing: "Trouble breathing", swallowing: "Trouble swallowing", spreading_swelling: "Spreading swelling", bleeding: "Bleeding that does not stop", injury: "An injury" };
+const alarmIn = (s: S) => {
+  const t = s.trace.find((x) => x.kind === "emergency"), d = t?.data as { patient?: string; sign?: string } | undefined;
+  return t && d?.patient ? { id: t.id, patient: d.patient, sign: d.sign ?? "" } : null;
+};
 
 const urgentAsked = (k: Case | undefined, p: Phone) => !!k && k.patientId === p.id && k.consent === "asked" && ["planning", "asking"].includes(k.status);
 
