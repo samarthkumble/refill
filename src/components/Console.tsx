@@ -92,7 +92,6 @@ export default function Console({ id }: { id: string }) {
 
 function Bar({ s, id, onChange }: { s: S; id: string; onChange: () => void }) {
   const st = s.stats;
-  const median = st.medianSec == null ? "–" : st.medianSec < 90 ? `${Math.round(st.medianSec)}s` : `${Math.round(st.medianSec / 60)}m`;
   const setChaos = async (chaos: number) => { await post(`/api/clinics/${id}/actions`, { type: "settings", chaos, ttlSec: s.clinic.ttlSec }); onChange(); };
   return (
     <header className="topbar">
@@ -104,7 +103,7 @@ function Bar({ s, id, onChange }: { s: S; id: string; onChange: () => void }) {
         <dl className="kpis" aria-live="polite">
           <div><dt>Revenue kept</dt><dd className="good">{inr(st.recovered)}</dd></div>
           <div><dt>Slots refilled</dt><dd>{st.filled}<span>/{st.total}</span></dd></div>
-          <div><dt>Median refill</dt><dd>{median}</dd></div>
+          <div><dt>Room made</dt><dd>{s.cases.filter((k) => k.status === "done").length}</dd></div>
           <div><dt>AI reads</dt><dd>{st.model}<span> · {st.fallback} by rules</span></dd></div>
         </dl>
         <div className="chaos">
@@ -180,7 +179,8 @@ function Room({ s, id, onChange, now }: { s: S; id: string; onChange: () => void
       {s.cases.map((k) => {
         const live = k.asks.filter((a) => ["sent", "agreed", "moved"].includes(a.status)), past = k.asks.filter((a) => !["sent", "agreed", "moved"].includes(a.status));
         const why = s.trace.find((t) => (t.data as { caseId?: string; why?: string })?.caseId === k.id && t.kind === "asked")?.data as { why?: string } | undefined;
-        const left = s.trace.find((t) => (t.data as { caseId?: string })?.caseId === k.id && t.kind === "tool" && / Leaves out /.test(t.summary))?.summary.split("Leaves out ")[1];
+        const left = (s.trace.find((t) => { const d = t.data as { caseId?: string; leftAlone?: string[] }; return d?.caseId === k.id && !!d.leftAlone?.length; })?.data as { leftAlone?: string[] } | undefined)?.leftAlone?.join(", ");
+        const end = k.status === "failed" ? s.trace.find((t) => (t.data as { caseId?: string })?.caseId === k.id && t.kind === "failed")?.summary : null;
         const open = ["planning", "asking", "approval"].includes(k.status);
         return (
           <article key={k.id} className={`case c-${k.status}`}>
@@ -203,8 +203,9 @@ function Room({ s, id, onChange, now }: { s: S; id: string; onChange: () => void
                 })}
               </ol>
             )}
-            {(why?.why || left || past.length > 0) && (
+            {(why?.why || left || end || past.length > 0) && (
               <div className="case-why">
+                {end && <p><b>{end}</b></p>}
                 {why?.why && open && <p><b>Why this plan</b> {why.why}</p>}
                 {left && <p><b>Left alone</b> {left}</p>}
                 {past.length > 0 && <p><b>Earlier answers</b> {past.map((a) => `${first(a.patient)} ${ASK_LABEL[a.status]}`).join(", ")}</p>}

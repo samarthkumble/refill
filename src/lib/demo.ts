@@ -103,8 +103,9 @@ type Row = [string, string, string, string?]; // time, name, treatment, front-de
 const RAO: Row[] = [
   ["09:00", "Asha Kamath", "rct"], ["10:00", "Mohan Kudva", "filling", "Flies back to Dubai tomorrow night, home again only in March"], ["10:45", "Ravi Shetty", "consult"],
   ["11:00", "Sunita Bhandary", "crown_fit", "Her temporary crown keeps falling off; the new one came from the lab today"], ["11:45", "Rekha Shenoy", "consult"],
-  ["12:00", "Latha Pai", "rct"], ["13:00", "Kavya Hegde", "cleaning", "Works in the building next door"], ["13:30", "Nisha Prabhu", "cleaning"],
-  ["14:00", "Harish Nayak", "extraction"], ["14:30", "Vinod Rai", "rct"], ["15:30", "Geetha Udupa", "crown_fit", "Comes from Kundapura by bus with her son, two hours each way; he took leave for this"],
+  ["12:00", "Latha Pai", "extraction"], ["12:30", "Kavya Hegde", "cleaning", "Works in the building next door"], ["13:00", "Nisha Prabhu", "cleaning"],
+  ["13:30", "Harish Nayak", "filling"], ["14:15", "Tara Pinto", "consult"], ["14:30", "Vinod Rai", "rct"],
+  ["15:30", "Geetha Udupa", "crown_fit", "Comes from Kundapura by bus with her son, two hours each way; he took leave for this"],
   ["16:15", "Imran Khan", "filling", "Diabetic: needs a slot soon after lunch, not later in the evening"], ["17:00", "Shreya Rao", "rct"],
   ["18:00", "Nithin Poojary", "filling", "We already moved him twice last month and he was upset"], ["18:45", "Pooja Alva", "consult"], ["19:00", "Raghav Bhat", "rct"],
 ];
@@ -145,6 +146,7 @@ export async function createFullClinic(db: Db, opts: { ttlSec?: number; now?: Da
         [c.id, dentistId, await patient(name), code, s.toISOString(), addMin(s, minutes).toISOString(), note]))[0].id;
     };
     await t.q("update clinics set closed_on = array[$2::date] where id = $1", [c.id, today]); // the story starts on a holiday evening
+    await patient("Arjun Kamath", { travel: 30 }); // first phone the visitor sees
     for (const [h, n, code, note] of RAO) await book(rao, n, code, day(1), h, note);
     for (const [h, n, code, note] of SHETTY) await book(shetty, n, code, day(1), h, note);
     // the next days are busy but not full
@@ -159,7 +161,6 @@ export async function createFullClinic(db: Db, opts: { ttlSec?: number; now?: Da
     const wait = async (name: string, code: string, o: { urgency?: number; daysAgo: number; current?: string; notes: string; from?: string }) => t.q(
       `insert into waitlist (clinic_id, patient_id, procedure_code, windows, notes, urgency, current_appointment_id, created_at) values ($1, $2, $3, $4, $5, $6, $7, now() - make_interval(days => $8))`,
       [c.id, await patient(name), code, JSON.stringify(o.from ? [{ days: [1, 2, 3, 4, 5, 6, 7], from: o.from, to: "20:00" }] : []), o.notes, o.urgency ?? 1, o.current ?? null, o.daysAgo]);
-    await patient("Arjun Kamath", { travel: 30 });
     await wait("Arjun Kamath", "rct", { daysAgo: 2, urgency: 2, notes: "Needs a root canal on the lower right; waiting for a free hour with Dr. Rao" });
     await wait("Rahul Verma", "cleaning", { daysAgo: 12, current: rahulLater, from: "16:00", notes: "Wants an earlier cleaning; free after 4" });
     await wait("Meena D'Souza", "cleaning", { daysAgo: 5, urgency: 2, notes: "Sensitivity on the lower left; any time works" });

@@ -90,7 +90,8 @@ export function solve(w: World, need: Need, facts: Facts, o: { agreed?: Move[]; 
         if (s.start.getTime() === b.start.getTime() && s.dentistId === b.dentistId) continue;
         const g = agreed.get(b.id);
         const same = g && g.dentistId === s.dentistId && g.start.getTime() === s.start.getTime();
-        r.push({ ...s, cost: same ? 0 : moveCost(b, s, w.tz) });
+        // someone who already told us what works is easier to ask again than a stranger
+        r.push({ ...s, cost: same ? 0 : moveCost(b, s, w.tz) - (facts.limits[b.id]?.length ? 4 : 0) });
       }
       r.sort((x, y) => x.cost - y.cost || x.start.getTime() - y.start.getTime());
       cache.set(b.id, r);
@@ -101,6 +102,8 @@ export function solve(w: World, need: Need, facts: Facts, o: { agreed?: Move[]; 
   const place = (urgent: Slot, queue: Booking[], moves: Move[], cost: number) => {
     if (cost >= worst()) return;
     if (!queue.length) {
+      // letting down someone who already said yes has a price too
+      for (const g of agreed.values()) if (!moves.some((m) => m.bookingId === g.bookingId && m.dentistId === g.dentistId && m.start.getTime() === g.start.getTime())) cost += 4;
       const key = moves.map((m) => m.bookingId).sort().join("|");
       const prev = best.get(key);
       if (!prev || prev.cost > cost) best.set(key, { urgent, moves, cost: Math.round(cost * 100) / 100 });

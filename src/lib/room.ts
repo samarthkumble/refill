@@ -20,6 +20,7 @@ const HORIZON_DAYS = 5;      // how far ahead a moved visit may land
 const MAX_ROUNDS = 6;        // plans per case before a person takes over
 const MAX_ASKED = 8;         // people asked per case, ever
 const STEPS = 5;             // tool calls per round
+const ANSWER_MIN = 15;       // how long a patient gets to answer before their visit is left alone
 const OPEN = "09:00", CLOSE = "20:00";
 const NEVER_MOVE: Record<string, string> = { rct: "root canals are not moved", extraction: "extractions are not moved" };
 
@@ -118,7 +119,7 @@ export async function wakeCases(t: Db, clinicId: string, why: string): Promise<b
 export async function helpInPain(db: Db, c: Clinic, p: Patient, text: string, bookingStart: Date | null): Promise<boolean> {
   const r = await readNeed(db, text, c.chaos_llm_fail_rate);
   const n = r.ok ? r.value : needRules(text);
-  const src = r.ok ? "model" : "rules fallback";
+  const src = r.ok ? "model" : "rules";
   const base = { clinic_id: c.id, id: "" };
   if (n.danger !== "none") {
     await send(db, c, p, "emergency");
@@ -160,6 +161,12 @@ export async function think(db: Db, caseId: string) {
   const t = (d: Date) => `${fmtDay(d, c.tz)} ${fmtTime(d, c.tz)}`;
   const lim = (l: Limit) => [l.days?.length ? `only on ${l.days.join(", ")}` : "", l.from ? `from ${l.from}` : "", l.to ? `done by ${l.to}` : ""].filter(Boolean).join(" ");
 
+  // Nothing left that respects the notes. A person may still decide to ask someone we left alone, so say who that would be.
+  const lastResort = (f: Facts) => {
+    const [x] = solve(w, need, { ...f, avoid: [] }, { agreed, top: 1 });
+    return x ? `the only way left would mean asking ${x.moves.filter((m) => f.avoid.includes(m.bookingId)).map((m) => { const b = byId.get(m.bookingId)!; return `${first(b.name)} (${b.note})`; }).join(" and ")}, which is your decision` : "no way to make room without breaking someone's limits";
+  };
+
   let facts = s.facts, plans: Plan[] = [], chosen: Plan | null = null, by: "planner" | "rules" = "planner", why = "";
   const log: string[] = [];
   const describe = (x: Plan, i: number) => `P${i + 1}: ${first(p.name)} at ${t(x.urgent.start)} with ${dn.get(x.urgent.dentistId)}. ${x.moves.length ? `Ask ${x.moves.length}: ` : "Nobody has to move."}` +
@@ -188,19 +195,21 @@ export async function think(db: Db, caseId: string) {
       plans = solve(w, need, facts, { agreed });
       chosen = plans[0] ?? null;
       why = "the AI is unavailable, so only people without a note may be asked";
-      await say(db, s, "planner", "tool", `AI unavailable (${r.error}): planning by rules, leaving out everyone with a note`, { tool: "rules" }, r.ms);
+      await say(db, s, "planner", "tool", `AI unavailable (${r.error}): planning by rules, leaving out everyone with a note`, { tool: "rules", source: "rules" }, r.ms);
       break;
     }
     const a = r.value;
     if (a.tool === "find_plans") {
+      // people code already protects (fixed treatments, a no) do not need the planner's opinion
+      a.avoid = a.avoid.filter((x) => { const b = byId.get(byKey.get(x.booking.trim().toUpperCase()) ?? ""); return !b || (!b.fixed && !facts.refused.includes(b.id)); });
       const m = mergeFacts(facts, a, byKey, w.days);
       facts = m.facts;
       const t0 = Date.now();
       plans = solve(w, need, facts, { agreed });
-      const named = a.avoid.filter((x) => byKey.has(x.booking)).map((x) => `${first(byId.get(byKey.get(x.booking)!)!.name)} (${x.because})`);
+      const named = a.avoid.flatMap((x) => { const b = byId.get(byKey.get(x.booking.trim().toUpperCase()) ?? ""); return b ? [`${first(b.name)} (${x.because})`] : []; });
       log.push(`find_plans → ${plans.length ? `\n${plans.map(describe).join("\n")}` : "no legal plan"}${m.dropped.length ? `\nunknown bookings ignored: ${m.dropped.join(", ")}` : ""}`);
       await say(db, s, "planner", "tool", `Searched for room: ${plans.length ? `${plans.length} way${plans.length > 1 ? "s" : ""} found, the best asks ${plans[0].moves.length}` : "no way found"}${named.length ? `. Leaves out ${named.join(", ")}` : ""}`,
-        { tool: "find_plans", why: a.why, plans: plans.map(describe), solverMs: Date.now() - t0 }, r.ms);
+        { tool: "find_plans", source: "model", why: a.why, leftAlone: named, plans: plans.map(describe), solverMs: Date.now() - t0 }, r.ms);
     } else if (a.tool === "ask_patients") {
       const i = Number(/^P(\d+)$/i.exec(a.plan?.trim() ?? "")?.[1] ?? 0) - 1;
       if (!plans[i]) { log.push(`ask_patients ${a.plan ?? ""} → refused: ${plans.length ? "there is no such plan" : "call find_plans first"}`); continue; }
@@ -211,12 +220,12 @@ export async function think(db: Db, caseId: string) {
       // Passing the patient on is the easy way out: not allowed while a legal plan exists.
       if (!plans.length) plans = solve(w, need, facts, { agreed });
       if (plans.length) { log.push(`give_to_front_desk → refused: a legal plan exists\n${plans.map(describe).join("\n")}`); await say(db, s, "guard", "refused", "Not handed over: there is still a way to make room"); continue; }
-      return giveUp(db, s, a.why, facts);
+      return giveUp(db, s, lastResort(facts), facts);
     }
   }
   if (!chosen) {
     if (!plans.length) plans = solve(w, need, facts, { agreed });
-    if (!plans.length) return giveUp(db, s, "no way to make room without breaking someone's limits", facts);
+    if (!plans.length) return giveUp(db, s, lastResort(facts), facts);
     chosen = plans[0]; why ||= "cheapest legal plan";
   }
   if (check(w, need, facts, chosen).length) return giveUp(db, s, "the plan broke a rule", facts);
@@ -246,13 +255,14 @@ async function applyPlan(db: Db, s: Case, c: Clinic, p: Patient, plan: Plan, fac
         `select patient_id, procedure_code as code, lower(during) as start, upper(during) as "end" from appointments where id = $1 and status = 'booked'`, [m.bookingId]);
       if (!b) throw new Error("booking not found while asking"); // retried by the queue with fresh facts
       const q = await getPatient(t, b.patient_id), pr = await proc(t, b.code), o = when(c, b.start, q.lang);
-      const exp = addMin(new Date(), Math.max(1, c.offer_ttl_sec / 60));
+      const exp = addMin(new Date(), ANSWER_MIN);
       const [k] = await t.q<{ id: string }>(
         `insert into asks (case_id, appointment_id, patient_id, dentist_id, was, during, expires_at)
          values ($1, $2, $3, $4, tstzrange($5::timestamptz, $6::timestamptz, '[)'), tstzrange($7::timestamptz, $8::timestamptz, '[)'), $9) returning id`,
         [s.id, m.bookingId, q.id, m.dentistId, b.start.toISOString(), b.end.toISOString(), m.start.toISOString(), m.end.toISOString(), exp.toISOString()]);
       await send(t, c, q, "move_ask", { proc: pr.name, dentist: await dentistName(t, m.dentistId), ...when(c, m.start, q.lang), oldDay: o.day, oldTime: o.time });
       await enqueue(t, { clinicId: c.id, kind: "ask_timeout", payload: { askId: k.id }, runAt: exp, dedupeKey: `ask:${k.id}` });
+      if (c.demo) await t.q("update patients set playable = true where id = $1", [q.id]); // the visitor plays whoever is asked
       names.push(`${first(q.name)} (${fmtDay(b.start, c.tz)} ${fmtTime(b.start, c.tz)} → ${fmtDay(m.start, c.tz)} ${fmtTime(m.start, c.tz)})`);
     }
     const waiting = names.length + live.filter((a) => a.status === "sent" && keep.has(moveKey({ bookingId: a.appointment_id, dentistId: a.dentist_id, start: a.start }))).length;
@@ -316,7 +326,7 @@ export async function handleAskReply(db: Db, c: Clinic, p: Patient, ask: Ask, te
     const [a] = await x.q<Ask>(`${ASK} where id = $1`, [ask.id]);
     if (!["planning", "asking", "approval"].includes(s.status)) return false;
     const o = when(c, a.was_start, p.lang), old = { oldDay: o.day, oldTime: o.time }, n = when(c, a.start, p.lang);
-    const note = (kind: string, sum: string) => say(x, s, "triage", kind, `${first(p.name)}: "${text.slice(0, 60)}" → ${sum} (${r.ok ? "model" : "rules fallback"}, ${Math.round(v.confidence * 100)}%)`, { ...v }, r.ms);
+    const note = (kind: string, sum: string) => say(x, s, "triage", kind, `${first(p.name)}: "${text.slice(0, 60)}" → ${sum} (${r.ok ? "model" : "rules fallback"}, ${Math.round(v.confidence * 100)}%)`, { ...v, source: r.ok ? "model" : "rules" }, r.ms);
     const respond = (status: string) => x.q("update asks set status = $2, responded_at = now() where id = $1", [a.id, status]);
 
     if (v.answer === "yes" && sure && !hasLimit && !v.unmet) {

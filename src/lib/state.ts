@@ -52,7 +52,7 @@ export async function clinicState(db: Db, clinicId: string) {
          (select percentile_cont(0.5) within group (order by extract(epoch from closed_at - created_at))
             from openings where clinic_id = $1 and status = 'filled') as median_sec,
          (select count(*)::int from trace where clinic_id = $1 and data->>'source' = 'model') as model,
-         (select count(*)::int from trace where clinic_id = $1 and data->>'source' in ('rules', 'rules fallback')) as fallback,
+         (select count(*)::int from trace where clinic_id = $1 and data->>'source' = 'rules') as fallback,
          (select count(*)::int from jobs where clinic_id = $1 and status in ('queued', 'running')) as queued,
          (select count(*)::int from jobs where clinic_id = $1 and status = 'failed') as failed,
          (select count(*)::int from trace where clinic_id = $1 and kind = 'job_retry') as retries`, [clinicId]),
