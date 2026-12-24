@@ -1,10 +1,12 @@
 /** Clinic-local time helpers. Clinics keep their own IANA zone; servers run in UTC. */
 
+const formatters = new Map<string, Intl.DateTimeFormat>(); // building one is slow; the solver asks thousands of times
 const parts = (d: Date, tz: string) => {
-  const f = new Intl.DateTimeFormat("en-GB", {
+  let f = formatters.get(tz);
+  if (!f) formatters.set(tz, f = new Intl.DateTimeFormat("en-GB", {
     timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit",
     hour: "2-digit", minute: "2-digit", weekday: "short", hourCycle: "h23",
-  });
+  }));
   const o: Record<string, string> = {};
   for (const p of f.formatToParts(d)) o[p.type] = p.value;
   return o;
