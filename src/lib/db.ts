@@ -7,6 +7,7 @@ import type { ModelCall, ModelResult } from "./llm";
 export interface Db {
   q<T = Record<string, unknown>>(text: string, params?: unknown[]): Promise<T[]>;
   tx<T>(fn: (db: Db) => Promise<T>): Promise<T>;
+  end?: () => Promise<void>;
   /** Only the evaluation sets this: it answers or counts model calls made through this database. */
   model?: <T>(call: Omit<ModelCall<T>, "db">) => Promise<ModelResult<T>>;
 }
@@ -41,7 +42,7 @@ export async function pgliteDb(): Promise<Db> {
     q: async (text, params = []) => (await c.query(text, params)).rows as never,
     tx: async (fn) => (inTx ? fn(wrap(c, true)) : pg.transaction((t) => fn(wrap(t as Q, true)))),
   });
-  return wrap(pg as unknown as Q, false);
+  return Object.assign(wrap(pg as unknown as Q, false), { end: () => pg.close() });
 }
 
 const g = globalThis as unknown as { __refillDb?: Promise<Db> };

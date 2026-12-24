@@ -123,6 +123,13 @@ const NO = { en: ["No, please keep my time", "Sorry, I can't change it", "no"], 
 const POLITE = { en: "ok if you really need it", kn: "sari, neevu heltira andre aagali", hi: "theek hai, aap keh rahe hain to" };
 const at = (xs: string[], i: number) => xs[i % xs.length];
 
+/** Patients booked on the later days have no note, but they too can be asked to make way. Their hidden answers come from the day's number, so they are the same for everyone. */
+export function laterVisit(day: Day, i: number): Visit {
+  const l = day.later[i], r = rng(day.id * 1009 + i * 37 + 5), mins = MINS[l.code];
+  const avail: Win[] = [1, 2, 3, 4, 5].map((off) => { const x = r(); return off === l.off && x < 0.6 ? [Math.max(OPEN_MIN, l.start - 180), Math.min(CLOSE_MIN, l.start + mins + 180)] : x < 0.3 ? [OPEN_MIN, CLOSE_MIN] : x < 0.5 ? [OPEN_MIN, 780] : x < 0.65 ? [720, 1020] : x < 0.9 ? [1020, CLOSE_MIN] : null; });
+  return { key: `L${i + 1}`, dentist: l.dentist, name: l.name, code: l.code, start: l.start, mins, note: "", truth: { leave: false, politeYes: false, refuses: r() < 0.15, silent: r() < 0.12, lang: "en", avail, limit: null, style: Math.floor(r() * 1000) } };
+}
+
 /** `dayName` turns an offset into the word a patient would use, for example "tomorrow" or "Saturday". Null means no answer at all. */
 export function patientSays(v: Visit, q: { off: number; start: number }, dayName: (off: number) => string): { text: string | null; yes: boolean } {
   const t = v.truth, L = t.lang;

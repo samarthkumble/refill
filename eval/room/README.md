@@ -22,6 +22,8 @@ A first attempt at that check was thrown out, because the numbering gave the ans
 
 The first four run the product's own code, from the first message to the database transaction. The `agent` gets the same rules in words, and the times that are free.
 
+**Added after the first 12 runs** (`reader`), to repair the test itself: patients who are booked on the later days can be asked to make way too, and the first version of the test had no answers for them, so it crashed on such a day. They now have hidden answers, made from the day's number in `laterVisit`. The days, notes and pass marks did not change. The `agent` is only told about tomorrow's patients.
+
 ## What is counted
 - **seated**: the urgent patient is booked tomorrow at a time they really can come and said yes to
 - **harmful asks**: people who should be left alone and were asked anyway
