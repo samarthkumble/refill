@@ -67,7 +67,7 @@ Nobody was moved without a yes, and no day ended half changed, in any version.
 
 **The AI planner failed its pass mark, so we removed it.** It asked 59 people instead of 62 and seated one patient fewer, far below the 10% we had set in advance. Refill now makes fewer AI calls and does as well.
 
-**The note reader was too careful, so we fixed it.** On three of the four missed days it had read "takes the 5 pm train home every day" as "do not ask" instead of "ask, but only before 4:30". The new prompt was written after seeing those failures, so the 40 days are no longer unseen for it. The fair check is this one: 45 new notes, written and labelled by someone who knew nothing about the prompts.
+**The note reader was too careful, so we fixed it.** On the missed days it had read routines, such as "takes the 5 pm train home every day", as "do not ask" instead of "ask, but only before 4:30". The new prompt was written after seeing those failures, so the 40 days are no longer unseen for it. The fair check is this one: 45 new notes, written and labelled by someone who knew nothing about the prompts.
 
 | Note reader, 45 unseen notes | People to leave alone, kept | Routines, right hours | Ordinary notes, still askable |
 |---|---|---|---|
@@ -171,6 +171,6 @@ Production: `DATABASE_URL` (Postgres 15+) and `GOOGLE_GENERATIVE_AI_API_KEY`. Th
 
 Next.js 16, React 19, TypeScript, Postgres (Neon; PGlite locally), Vercel AI SDK with Gemini (`gemini-3.5-flash-lite`), zod, vitest, Playwright for screenshots. Typeface: Anek by Ek Type (SIL Open Font License), in Latin, Kannada and Devanagari.
 
-Written with AI assistance (Claude Code) between 1 and 31 December 2026; the design direction came out of a session with ChatGPT ([design rules](docs/DESIGN.md)).
+Written with AI assistance (Claude Code) in December 2026, starting on 2 December; the design direction came out of a session with ChatGPT ([design rules](docs/DESIGN.md)).
 
 MIT licence.
