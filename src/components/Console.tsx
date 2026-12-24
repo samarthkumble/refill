@@ -83,18 +83,18 @@ export default function Console({ id }: { id: string }) {
         <Link href="/" className="wordmark">Refill</Link>
         <p>Finds a slot for urgent patients when the dental clinic is full</p>
       </header>
-      <Steps k={k} />
+      <Steps k={k} free={!!s?.kept.length} />
       <Guide s={s} k={k} up={up} onStart={pain} onOpen={openPhone} onPhones={() => setSheet(true)} />
       {err && <p className="err bar">{err}</p>}
       <main className="stage">
         <section className={`zone clinic ${turn === "clinic" ? "turn" : ""}`} aria-label="The clinic's screen">
           <h2 className="zone-h">The clinic&apos;s screen <span>what the front desk and the dentist see</span></h2>
           <div className="clinic-in">
-            <Decision s={s} k={k} onOpen={openPhone} onApprove={() => act({ type: "approve_case", caseId: k!.id })} onStop={() => act({ type: "stop_case", caseId: k!.id })} onDesk={(appointmentId, ask) => act({ type: "desk_says", appointmentId, ask })} />
+            <Decision s={s} k={k} onOpen={openPhone} onApprove={() => act({ type: "approve_case", caseId: k!.id })} onStop={() => act({ type: "stop_case", caseId: k!.id })} onDesk={(appointmentId, ask) => act({ type: "desk_says", appointmentId, ask })} onAnyway={() => act({ type: "ask_anyway", caseId: k!.id })} />
             <section className="day" aria-label="Tomorrow's appointments">
               <header>
                 <h3>{dayLabel(`${s.day}T12:00:00+05:30`, s.clinic.tz)}</h3>
-                {k?.status === "done" && <div className="switch" role="group" aria-label="Which day to show">
+                {k?.status === "done" && !k.gone && <div className="switch" role="group" aria-label="Which day to show">
                   <button aria-pressed={before} onClick={() => setBefore(true)}>Before</button>
                   <button aria-pressed={!before} onClick={() => setBefore(false)}>After</button>
                 </div>}
@@ -118,7 +118,7 @@ export default function Console({ id }: { id: string }) {
             <Chaos s={s} onSet={(chaos) => act({ type: "settings", chaos, ttlSec: s.clinic.ttlSec })} />
             <section className="block">
               <h2>Slots kept for emergencies</h2>
-              <p>A dentist told us his clinic keeps two short slots every day for patients in pain. Refill uses such a slot first, never moves anyone into it, and asks people to move only when it is taken.</p>
+              <p>One dentist told us their clinic keeps two fixed slots a day for patients with severe pain or swelling who call. Refill uses such a slot first, never moves anyone into it, and asks people to move only when it is taken.</p>
               <StartDemo emergency plain label="Open a day with a free emergency slot" />
             </section>
             <Refills s={s} now={now} />
@@ -137,8 +137,8 @@ const urgentAsked = (k: Case | undefined, p: Phone) => !!k && k.patientId === p.
 const STEPS = ["A patient in pain writes in", "Refill finds who could move", "Each of them says yes", "The dentist approves"];
 const SLOT_STEPS = ["A patient in pain writes in", "The emergency slot is free", "The patient says yes", "The dentist approves"];
 
-function Steps({ k }: { k: Case | undefined }) {
-  const steps = k?.code === "emergency" ? SLOT_STEPS : STEPS;
+function Steps({ k, free }: { k: Case | undefined; free: boolean }) {
+  const steps = k?.code === "emergency" || (!k && free) ? SLOT_STEPS : STEPS;
   const at = !k ? 0 : { planning: 1, asking: 2, approval: 3, done: 4 }[k.status] ?? -1;
   return (
     <ol className={`steps ${at === 4 ? "all" : ""}`} aria-label="Progress">
@@ -157,7 +157,9 @@ function Guide({ s, k, up, onStart, onOpen, onPhones }: { s: S; k: Case | undefi
   const [who, what, btn, go]: [string, string, string?, (() => void)?] =
     !k ? ["You are Arjun.", s.kept.length ? "Your tooth hurts badly, and only the emergency slot is left." : "Your tooth hurts badly, and tomorrow is full.", "Write to the clinic", onStart]
     : k.status === "asking" && up ? [`You are ${n}.`, up.id === k.patientId ? `The clinic can see you ${at}${k.asks.length ? ", if others agree" : ""}. Does it suit you?` : `The clinic asks if you can come ${at} instead.`, `Answer as ${n}`, () => onOpen(up.id)]
-    : k.status === "approval" ? [`You are ${k.dentist ?? "the dentist"}.`, k.asks.length ? "Everyone has said yes. The last word is yours." : "Arjun has said yes. The last word is yours."]
+    : k.status === "approval" ? [`You are ${k.dentist ?? "the dentist"}.`, k.asks.length ? "Everyone has said yes. The last word is yours." : `${first(k.patient)} has said yes. The last word is yours.`]
+    : k.gone ? ["Finished.", `${first(k.patient)}'s visit was cancelled or changed.`]
+    : k.status === "failed" && k.lastResort ? ["You are the front desk.", "The notes leave no other way. You decide."]
     : k.status === "done" ? k.code === "emergency" ? ["Nobody had to move.", "When this slot is taken too, Refill asks people to move."] : ["That is the whole idea.", "Try it once more, but let someone answer “only after 6”: it has to plan again."]
     : OPEN_CASE.includes(k.status) ? ["Refill is working.", "Nothing for you to do."] : ["Finished.", "Nobody was moved."];
   return (
@@ -165,7 +167,7 @@ function Guide({ s, k, up, onStart, onOpen, onPhones }: { s: S; k: Case | undefi
       <p><b>{who}</b> {what}</p>
       {btn && <button className="btn" disabled={busy} onClick={() => { setBusy(true); go!(); setTimeout(() => setBusy(false), 1200); }}>{btn}</button>}
       {k && !OPEN_CASE.includes(k.status) && <Link className="btn" href="/">Start again</Link>}
-      {k?.status === "done" && k.code !== "emergency" && <StartDemo emergency plain label="Try an emergency slot" />}
+      {k?.status === "done" && !k.gone && k.code !== "emergency" && <StartDemo emergency plain label="Try an emergency slot" />}
       <button className="to-phones" onClick={onPhones}>Phones</button>
     </div>
   );
@@ -175,7 +177,7 @@ function Guide({ s, k, up, onStart, onOpen, onPhones }: { s: S; k: Case | undefi
 
 const SAID: Record<string, string> = { sent: "Waiting", asked: "Waiting", agreed: "Yes", yes: "Yes", moved: "Moved", booked: "Booked", declined: "No", conditional: "Another time", expired: "No reply", withdrawn: "Not needed", ruled: "Left alone" };
 
-function Decision({ s, k, onOpen, onApprove, onStop, onDesk }: { s: S; k: Case | undefined; onOpen: (id: string) => void; onApprove: () => void; onStop: () => void; onDesk: (appointmentId: string, ask: boolean) => void }) {
+function Decision({ s, k, onOpen, onApprove, onStop, onDesk, onAnyway }: { s: S; k: Case | undefined; onOpen: (id: string) => void; onApprove: () => void; onStop: () => void; onDesk: (appointmentId: string, ask: boolean) => void; onAnyway: () => void }) {
   const [busy, setBusy] = useState(false);
   const tz = s.clinic.tz;
   const press = async (f: () => void) => { setBusy(true); try { await f(); } finally { setTimeout(() => setBusy(false), 1500); } };
@@ -201,13 +203,16 @@ function Decision({ s, k, onOpen, onApprove, onStop, onDesk }: { s: S; k: Case |
   const and = (xs: string[]) => xs.length < 2 ? xs.join("") : `${xs.slice(0, -1).join(", ")} and ${xs.at(-1)}`;
   const names = (st: string) => inPlan.filter((a) => a.status === st).map((a) => first(a.patient));
   const listed = s.waitlist.find((w) => w.patient === k.patient)?.notes;
+  const last = k.status === "failed" ? k.lastResort : null, lastNames = last ? and(last.map((x) => x.name)) : "";
   const slot = k.code === "emergency"; // the short time the clinic keeps for pain: nobody has to move
   const total = inPlan.length + 1, long = k.minutes === 60 ? "1 hour" : `${k.minutes} minutes`, treatment = k.proc.replace(/ treatment$/i, "").toLowerCase(), notes = s.appointments.filter((a) => a.note).length;
   const [head, sub] =
     k.status === "planning" ? k.rounds ? ["That time does not work. Looking for another way.", "Nothing has moved."] : [`Looking for a slot for ${n}…`, s.kept.length ? "First the slots kept for emergencies. People are asked only if none is free." : `The AI reads the front desk's ${notes} notes first, so the wrong people are never asked.`]
     : k.status === "asking" ? slot ? [`The emergency slot at ${time} is free.`, `${n} is offered ${long} to ease the pain. Nobody has to move, and the treatment itself stays on the waitlist.`] : names("sent").length ? [`${n} can have ${time} if ${and(names("sent"))} ${names("sent").length === 1 ? "agrees" : "agree"} to move.`, `${k.proc} takes ${long}. Nothing moves until everyone has answered.`] : [`${inPlan.length ? `${and(names("agreed"))} agreed. ` : ""}Does ${time} suit ${n}?`, `${k.proc} takes ${long}. Nothing moves until everyone has answered.`]
     : k.status === "approval" ? [`Give ${n} ${time}?`, slot ? `The emergency slot, ${long}, with ${k.dentist}. Nobody has to move.` : `A ${treatment}, ${long}, with ${k.dentist}. ${inPlan.length ? `${and(names("agreed"))} agreed to move.` : "Nobody has to move."}`]
+    : k.gone ? [`${n} no longer has ${time}.`, "The visit was cancelled or changed after it was booked."]
     : k.status === "done" ? [`${n} will be seen at ${time}.`, slot ? "In the slot kept for emergencies. Nobody had to move, and the treatment itself stays on the waitlist." : `One more ${treatment} in a day that was full.`]
+    : last ? [`The only way left is to ask ${lastNames}.`, last.some((x) => x.note) ? "From the note, the AI would leave this visit alone. The front desk decides." : "The AI could not decide. The front desk does."]
     : k.status === "failed" ? [`No slot found for ${n}.`, "The front desk has been asked to call. Nobody's visit changed."]
     : ["The day stays as it was.", `Nobody's visit changed. The front desk has been asked to call ${n}.`];
   const open = OPEN_CASE.includes(k.status);
@@ -215,12 +220,17 @@ function Decision({ s, k, onOpen, onApprove, onStop, onDesk }: { s: S; k: Case |
     <li key={key} className={`ask ${status}`}><button onClick={() => onOpen(pid)}><b>{name}</b><span>{what}</span><em>{["agreed", "yes", "moved", "booked"].includes(status) && <Tick />}{SAID[status]}</em>{quote && <q>{quote}</q>}</button>{apt && <button className="fix" onClick={() => press(() => onDesk(apt, false))} disabled={busy}>Don&apos;t ask {name}</button>}</li>
   );
   return (
-    <section className={`decide d-${k.status}`} aria-live="polite">
+    <section className={`decide d-${k.gone ? "gone" : k.status}`} aria-live="polite">
       <h1>{head}</h1>
       <p className="lead">{sub}</p>
       {k.status === "asking" && byAI.length > 0 && <p className="lead left"><Lock />{byAI.some((a) => !a.noteRead)
         ? <>The AI could not read the front desk&apos;s notes, so {byAI.length === 1 ? "the one person" : `all ${byAI.length} people`} with a note {byAI.length === 1 ? "is" : "are"} left alone.</>
         : <>The AI read the front desk&apos;s notes and left {byAI.length} {byAI.length === 1 ? "person" : "people"} alone. {first(byAI[0].patient)}, for example: {byAI[0].leave}.</>}</p>}
+      {last && <>
+        <dl className="facts">{last.map((x) => <div key={x.id}><dt>{x.name}&apos;s note</dt><dd>{x.note || "none"}</dd></div>)}</dl>
+        <div className="act"><button className="btn ink big" disabled={busy} onClick={() => press(onAnyway)}>Ask {lastNames} anyway</button></div>
+        <p className="hint">Or call {n}. Nobody&apos;s visit has changed, and {lastNames} can still say no.</p>
+      </>}
       {k.status === "approval" && <dl className="facts"><div><dt>{n} wrote</dt><dd>{k.words}</dd></div>{listed && <div><dt>On the waitlist</dt><dd>{listed}</dd></div>}</dl>}
       {k.status === "approval" && <>
         <div className="act">
@@ -229,18 +239,18 @@ function Decision({ s, k, onOpen, onApprove, onStop, onDesk }: { s: S; k: Case |
         </div>
         <p className="hint">If you say no, everyone keeps their visit and the front desk is asked to call {n}.</p>
       </>}
-      {k.start && (open || k.status === "done") && <ul className="asks">
+      {k.start && !k.gone && (open || k.status === "done") && <ul className="asks">
         {row("u", k.patientId, n, <>{k.status === "done" ? "gets" : "offered"} <strong>{day(k.start)}</strong></>, k.status === "done" ? "booked" : k.consent === "yes" ? "yes" : "asked")}
         {inPlan.map((a) => row(a.id, a.patientId, first(a.patient), <>{day(a.was)} <i aria-label="to">→</i> <strong>{day(a.start)}</strong></>, a.status, undefined, k.status === "asking" ? a.appointmentId : undefined))}
         {out.map((a) => row(a.id, a.patientId, first(a.patient), <>keeps {day(a.was)}</>, a.status === "withdrawn" && kept.some((v) => v.desk && v.id === a.appointmentId) ? "ruled" : a.status, said(a.patientId, a.sentAt)))}
       </ul>}
-      {k.status === "done" && <dl className="result">{slot ? <div><dt>{k.minutes} min</dt><dd>to ease the pain</dd></div> : <div><dt>{inr(k.price)}</dt><dd>of treatment added, at demo prices</dd></div>}<div><dt>{inPlan.length}</dt><dd>{inPlan.length === 1 ? "visit" : "visits"} moved{inPlan.length ? ", each with a yes" : ""}</dd></div><div><dt>0</dt><dd>visits cancelled, 0 phone calls</dd></div></dl>}
+      {k.status === "done" && !k.gone && <dl className="result">{slot ? <div><dt>{k.minutes} min</dt><dd>to ease the pain</dd></div> : <div><dt>{inr(k.price)}</dt><dd>of treatment added, at demo prices</dd></div>}<div><dt>{inPlan.length}</dt><dd>{inPlan.length === 1 ? "visit" : "visits"} moved{inPlan.length ? ", each with a yes" : ""}</dd></div><div><dt>0</dt><dd>visits cancelled, 0 phone calls</dd></div></dl>}
       {k.status === "asking" && <div className="act"><span>{total - waiting} of {total} answered</span><button className="btn quiet" disabled={busy} onClick={() => press(onStop)}>Stop asking</button></div>}
       {k.status === "asking" && why && <p className="reason"><b>Why them?</b> {why}</p>}
       {kept.length > 0 && <details className="alone" key={k.status === "asking" ? "open" : "shut"} open={k.status === "asking"}>
-        <summary>Left alone because of the front desk&apos;s notes: {kept.length}</summary>
-        {open && <p>The AI only suggests. The front desk can change it.</p>}
-        <ul>{kept.map((a) => <li key={a.id}><Lock /><b>{first(a.patient)}</b> <span>{a.leave}</span>{open && <button className="fix" disabled={busy} onClick={() => press(() => onDesk(a.id, true))}>Fine to ask</button>}</li>)}</ul>
+        <summary>{byAI.length < kept.length ? "Left alone by the notes or the front desk" : "Left alone because of the front desk's notes"}: {kept.length}</summary>
+        {k.status === "asking" && <p>The AI only suggests. The front desk can change it.</p>}
+        <ul>{kept.map((a) => <li key={a.id}><Lock /><b>{first(a.patient)}</b> <span>{a.leave}</span>{k.status === "asking" && <button className="fix" disabled={busy} onClick={() => press(() => onDesk(a.id, true))}>Fine to ask</button>}</li>)}</ul>
       </details>}
     </section>
   );

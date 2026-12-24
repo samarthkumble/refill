@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { applySchema, pgliteDb, postgresDb, type Db } from "../src/lib/db";
 import { createFullClinic } from "../src/lib/demo";
 import { cancelAppointment, drain, receive } from "../src/lib/workflow";
-import { approveCase, declineCase, deskSays } from "../src/lib/room";
+import { approveCase, askAnyway, declineCase, deskSays } from "../src/lib/room";
 import { dangerIn, needRules } from "../src/lib/reader";
 import { clinicState } from "../src/lib/state";
 
@@ -383,13 +383,34 @@ describe.each(backends)("making room on %s", (_n, open) => {
       expect((await db.q("select 1 from cases where clinic_id = $1 and procedure_code = 'emergency'", [clinicId])).length).toBe(1);
     });
 
+    it("when the first patient turns the slot down, the second one in pain gets it instead of moving people", async () => {
+      await say("Arjun Kamath", PAIN); await say("Farhan Sheikh", PAIN);
+      await say("Arjun Kamath", "no");
+      const r = await db.q<{ name: string; code: string }>("select p.name, s.procedure_code as code from cases s join patients p on p.id = s.patient_id where s.clinic_id = $1 order by p.name", [clinicId]);
+      expect(r.map((x) => `${x.name.split(" ")[0]} ${x.code === "emergency"}`)).toEqual(["Arjun false", "Farhan true"]);
+      expect(await last("Farhan Sheikh")).toBe("urgent_slot");
+    });
+
+    it("a waitlist patient cannot haggle an ordinary visit into the kept slot", async () => {
+      const [a] = await db.q<{ id: string }>("select a.id from appointments a join patients p on p.id = a.patient_id where a.clinic_id = $1 and p.name = 'Asha Kamath' and a.status = 'booked'", [clinicId]);
+      await cancelAppointment(db, clinicId, a.id); await drain(db, { clinicId });
+      const [f] = await db.q<{ pid: string }>("select patient_id as pid from offers f join openings o on o.id = f.opening_id where o.clinic_id = $1 and f.status = 'sent' and f.patient_id = $2", [clinicId, ids["Arjun Kamath"]]);
+      expect(f).toBeTruthy();
+      await say("Arjun Kamath", "can I come at 9:15 am instead?");
+      expect(await last("Arjun Kamath")).toBe("counter_no");
+      await say("Arjun Kamath", "yes");
+      expect(await keptTaken()).toEqual([]);
+    });
+
     it("if the patient cancels, the slot stays free for emergencies and is not offered to the waitlist", async () => {
       await say("Arjun Kamath", PAIN); await say("Arjun Kamath", "yes");
       await approveCase(db, clinicId, (await theCase()).id);
       const [a] = await db.q<{ id: string }>("select id from appointments where clinic_id = $1 and procedure_code = 'emergency' and status = 'booked'", [clinicId]);
       await cancelAppointment(db, clinicId, a.id); await drain(db, { clinicId });
       expect(await db.q("select 1 from openings where clinic_id = $1", [clinicId])).toEqual([]);
-      expect((await clinicState(db, clinicId))!.kept).toHaveLength(1);
+      const st = (await clinicState(db, clinicId))!;
+      expect(st.kept).toHaveLength(1);
+      expect(st.cases[0].gone).toBe(true); // the screen must not go on saying "will be seen"
     });
   });
 
@@ -425,6 +446,28 @@ describe.each(backends)("making room on %s", (_n, open) => {
       await deskSays(db, clinicId, left.id, true); await drain(db, { clinicId });
       expect(await asked()).toEqual(names);
       expect((await clinicState(db, clinicId))!.appointments.find((x) => x.id === left.id)!.leave).toBeNull();
+    });
+
+    it("when the notes leave no way, the front desk is asked, and 'ask anyway' picks the case up again", async () => {
+      script = reads([]); // every note says: leave alone
+      await say("Arjun Kamath", PAIN + ". I can only come after 5");
+      for (let i = 0; i < 12 && (await theCase()).status === "asking"; i++) {
+        const open = (await asked()).filter((x) => x.endsWith("sent")).map((x) => x.split(" ")[0]);
+        if (!open.length) await say("Arjun Kamath", "yes");
+        for (const x of open) await say(Object.keys(ids).find((k) => k.startsWith(x))!, "no");
+      }
+      const k = (await clinicState(db, clinicId))!.cases[0];
+      expect(k.status).toBe("failed");
+      expect(k.lastResort!.length).toBeGreaterThan(0);
+      const before = await visits();
+      expect((await askAnyway(db, clinicId, k.id)).result).toBe("asking");
+      expect((await askAnyway(db, clinicId, k.id)).result).toBe("closed"); // a second click does nothing
+      await drain(db, { clinicId });
+      expect((await theCase()).status).toBe("asking");
+      expect(await asked()).toEqual(expect.arrayContaining(k.lastResort!.map((x) => `${x.name} sent`)));
+      expect(await visits()).toEqual(before); // asking is not moving
+      const other = await createFullClinic(db);
+      await expect(askAnyway(db, other.clinicId, k.id)).rejects.toThrow("not found");
     });
 
     it("it cannot reach another clinic's visits", async () => {

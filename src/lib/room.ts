@@ -29,7 +29,7 @@ type StoredPlan = { urgent: { dentistId: string; start: string; end: string }; m
 export type Case = {
   id: string; clinic_id: string; patient_id: string; waitlist_id: string | null; procedure_code: string; dentist_id: string | null;
   latest: Date; words: string; status: string; plan: StoredPlan | null; facts: Facts; version: number; rounds: number;
-  consent: "none" | "asked" | "yes"; consent_at: Date | null; consent_start: Date | null; consent_dentist: string | null;
+  consent: "none" | "asked" | "yes"; consent_at: Date | null; consent_start: Date | null; consent_dentist: string | null; last_resort: { id: string; name: string; note: string }[] | null;
 };
 type Ask = { id: string; case_id: string; appointment_id: string; patient_id: string; dentist_id: string; status: string; start: Date; end: Date; was_start: Date; sent_at: Date };
 const LIVE = "('planning', 'asking', 'approval')";
@@ -134,8 +134,8 @@ async function bump(t: Db, s: Case, facts?: Facts) {
 }
 
 /** Something changed in the clinic: every open case that is still looking gets to think again. */
-export async function wakeCases(t: Db, clinicId: string, why: string): Promise<boolean> {
-  const rows = await t.q<Case>("select * from cases where clinic_id = $1 and status in ('planning', 'asking') order by id for update", [clinicId]);
+export async function wakeCases(t: Db, clinicId: string, why: string, except: string | null = null): Promise<boolean> {
+  const rows = await t.q<Case>("select * from cases where clinic_id = $1 and status in ('planning', 'asking') and id is distinct from $2::uuid order by id for update", [clinicId, except]);
   for (const s of rows) { await bump(t, s); await say(t, s, "supervisor", "wake", `Planning again: ${why}`); }
   return rows.length > 0;
 }
@@ -228,12 +228,15 @@ export async function think(db: Db, caseId: string) {
   const plans = solve(w, need, facts, { agreed }), solverMs = Date.now() - t0;
   // Nothing left that respects the notes. A person may still decide to ask someone we left alone, so say who that would be.
   const lastResort = () => {
-    const open = { ...w, bookings: w.bookings.map((b) => ({ ...b, leave: null, noteLimits: [] })) };
+    const open = { ...w, bookings: w.bookings.map((b) => ({ ...b, leave: null })) };
     const [x] = solve(open, need, facts, { agreed, top: 1 });
-    const who = x?.moves.map((m) => byId.get(m.bookingId)!).filter((b) => b.leave);
-    return who?.length ? `the only way left would mean asking ${who.map((b) => `${first(b.name)}${b.note ? ` (${b.note})` : ""}`).join(" and ")}, which is your decision` : "no way to make room without breaking someone's limits";
+    return x?.moves.map((m) => byId.get(m.bookingId)!).filter((b) => b.leave) ?? [];
   };
-  if (!plans.length) return giveUp(db, s, lastResort(), facts);
+  if (!plans.length) {
+    const who = lastResort();
+    return giveUp(db, s, who.length ? `the only way left would mean asking ${who.map((b) => `${first(b.name)}${b.note ? ` (${b.note})` : ""}`).join(" and ")}, which is your decision` : "no way to make room without breaking someone's limits",
+      facts, who.map((b) => ({ id: b.id, name: first(b.name), note: b.note ?? "" })));
+  }
   const resume = inQuietHours(c, now);
   if (resume && plans[0].moves.length) { // nobody is woken up to be asked a favour; a time that is simply free can still be offered
     if (s.rounds === 0) await send(db, c, p, "urgent_night", { time: fmtTime(resume, c.tz, p.lang) });
@@ -296,6 +299,7 @@ async function applyPlan(db: Db, s: Case, c: Clinic, p: Patient, plan: Plan, fac
     }
     const ready = !waiting && sameTime && cur.consent === "yes";
     await t.q("update cases set status = $2, plan = $3, facts = $4, procedure_code = $5, rounds = rounds + 1 where id = $1", [s.id, ready ? "approval" : "asking", JSON.stringify(stored), JSON.stringify(facts), code]);
+    if (code !== EMERGENCY) await slotFree(t, cur);
     if (names.length) await say(t, s, "outreach", "asked", `Plan ${cur.rounds + 1}: ${first(p.name)} at ${fmtTime(plan.urgent.start, c.tz)}. Asking ${names.join(", ")}`, { why });
     if (ready) await readyForDentist(t, s, c, p, plan);
   });
@@ -374,15 +378,21 @@ export async function timeoutConsent(db: Db, caseId: string, start: string) {
   await giveUp(db, s, "they did not answer the time we offered");
 }
 
-async function giveUp(db: Db, s: Case, why: string, facts?: Facts) {
+async function giveUp(db: Db, s: Case, why: string, facts?: Facts, who: { id: string; name: string; note: string }[] = []) {
   await db.tx(async (t) => {
     const cur = await getCase(t, s.id, true);
     if (cur.version !== s.version || !["planning", "asking"].includes(cur.status)) return;
     await close(t, cur, "failed", facts);
+    await t.q("update cases set last_resort = $2 where id = $1", [s.id, who.length ? JSON.stringify(who) : null]);
     const c = await getClinic(t, s.clinic_id), p = await getPatient(t, s.patient_id);
     await send(t, c, p, "urgent_no");
     await say(t, s, "supervisor", "failed", `Front desk, please call ${first(p.name)}: ${why}. Nobody's booking changed`);
   });
+}
+
+/** Whoever had the emergency slot on offer no longer does: another patient in pain may be able to use it. A job, so no two cases wait for each other's lock. */
+async function slotFree(t: Db, s: Case) {
+  if (s.procedure_code === EMERGENCY) await enqueue(t, { clinicId: s.clinic_id, kind: "wake", payload: { caseId: s.id, why: "an emergency slot is free again" }, dedupeKey: `wake:${s.id}:${s.version}` });
 }
 
 /** Ends a case without moving anyone, and tells everyone who was asked that their visit stays. */
@@ -394,6 +404,7 @@ async function close(t: Db, s: Case, status: "failed" | "cancelled", facts?: Fac
     await send(t, c, q, "move_keep", when(c, a.was_start, q.lang));
   }
   await t.q("update cases set status = $2, facts = $3, version = version + 1, closed_at = now() where id = $1", [s.id, status, JSON.stringify(facts ?? s.facts)]);
+  await slotFree(t, s);
 }
 
 // ---------------------------------------------------------------- replies from the people we asked
@@ -585,6 +596,23 @@ export async function deskSays(db: Db, clinicId: string, appointmentId: string, 
       }
     }
     return { ok: true };
+  });
+}
+
+/** The notes left no way, and the front desk decides to ask the person they protect after all. The case picks up where it stopped. */
+export async function askAnyway(db: Db, clinicId: string, caseId: string) {
+  return db.tx(async (t) => {
+    const s = await getCase(t, caseId, true);
+    if (s.clinic_id !== clinicId) throw new Error("case not found");
+    if (s.status !== "failed" || !s.last_resort?.length) return { result: "closed" as const };
+    if (s.latest <= addMin(new Date(), 30)) throw new Error("it is too late to ask anyone now");
+    if ((await t.q(`select 1 from cases where patient_id = $1 and status in ${LIVE}`, [s.patient_id])).length) throw new Error("this patient is already being helped");
+    for (const b of s.last_resort) await t.q(
+      "update appointments set note_read = jsonb_build_object('leave', false, 'because', 'The front desk says it is fine to ask', 'limits', coalesce(note_read->'limits', '[]'::jsonb), 'by', 'desk') where id = $1 and clinic_id = $2 and status = 'booked'", [b.id, clinicId]);
+    await t.q("update cases set status = 'planning', last_resort = null, closed_at = null where id = $1", [s.id]);
+    await say(t, s, "receptionist", "desk", `The front desk decides: ask ${s.last_resort.map((b) => b.name).join(" and ")} anyway`);
+    await bump(t, s);
+    return { result: "asking" as const };
   });
 }
 

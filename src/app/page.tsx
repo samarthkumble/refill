@@ -2,7 +2,8 @@ import StartDemo from "@/components/StartDemo";
 import Story from "@/components/Story";
 
 const STEPS: [string, string, string][] = [
-  ["Read the front desk's notes", "AI", "A note it cannot read protects that patient: they are not asked."],
+  ["Use a slot kept for emergencies, if one is free", "Code", "Then nobody has to move. No other patient is booked or moved into it."],
+  ["Read the front desk's notes", "AI", "A note it cannot read protects that patient: they are not asked. The front desk can correct any reading."],
   ["Search for ways to make room", "Code", "At most three people move, each with two hours' notice, inside clinic hours, with a dentist who does that treatment."],
   ["Take the way that changes least, and ask", "Code", "Messages are fixed templates, and other patients are never told what is wrong. An AI chose here until our own test showed it did not help."],
   ["Understand the answers", "AI", "Only a clear yes counts. “Only after 6” becomes a rule for the next plan. Silence is a no."],
@@ -13,7 +14,7 @@ const STEPS: [string, string, string][] = [
 const WHO: [string, string][] = [
   ["The patient in pain", "Gets a time by tomorrow when others agree to make room, and can write in English, Kannada or Hindi."],
   ["The patients who are asked", "Get a polite question they can refuse. After a no their visit stays, and they are never told who is ill."],
-  ["The front desk", "Does not phone people one by one. The notes it already writes decide who is never asked."],
+  ["The front desk", "Does not phone people one by one. Its notes suggest who to leave alone, and it can overrule the AI."],
   ["The dentist", "Sees one plan and one button. Nothing changes without it."],
   ["The clinic", "Treats an urgent patient it had no room for, and cancels nobody to do it."],
 ];
@@ -44,6 +45,15 @@ export default function Home() {
             <thead><tr><th>Step</th><th>Who does it</th><th>What holds it back</th></tr></thead>
             <tbody>{STEPS.map(([a, b, c]) => <tr key={a}><td>{a}</td><td>{b}</td><td>{c}</td></tr>)}</tbody>
           </table>
+        </section>
+
+        <section className="sec">
+          <h2>What three dentists changed</h2>
+          <dl className="proof">
+            <div><dt>1 of 5</dt><dd>Two dentists were given the same five patients and asked who may be moved. They agreed on one. So the front desk has the last word on who is asked.</dd></div>
+            <div><dt>2 a day</dt><dd>Fixed slots one clinic keeps for patients with severe pain or swelling who call. Refill now uses such a slot first.</dd></div>
+          </dl>
+          <p>Three answers to a short survey, not a study. None of the three has used Refill.</p>
         </section>
 
         <section className="sec">

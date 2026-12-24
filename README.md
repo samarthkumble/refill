@@ -18,7 +18,7 @@ Refill is an AI assistant for the front desk of a small dental clinic. When some
 4. **You are Dr. Rao.** Say yes, and everyone moves at the same moment. Say no, and nobody does.
 5. **You are the front desk.** The AI's reading of a note is only a suggestion. Press *Fine to ask* or *Don't ask* beside a name to correct it; a question that is already out is taken back.
 6. At the end press **Try an emergency slot**: the same day in a clinic that keeps 10:00 free for patients in pain. Refill uses it first, and nobody has to move.
-7. Under **More of the clinic**, make 90% of the AI calls fail and start again. Notes nobody could read protect their patients, and only a plain yes counts.
+7. Under **More of the clinic**, set 90% of the AI calls to fail before you send Arjun's message. Notes nobody could read protect their patients, and only a plain yes counts.
 
 ## Why it is hard
 
@@ -72,7 +72,7 @@ Nobody was moved without a yes, and no day ended half changed, in any version.
 
 **The AI planner failed its pass mark, so we removed it.** It asked 59 people instead of 62 and seated one patient fewer, far below the 10% we had set in advance. Refill now makes fewer AI calls and does as well.
 
-**The note reader was too careful, so we fixed it.** On the missed days it had read routines, such as "takes the 5 pm train home every day", as "do not ask" instead of "ask, but only before 4:30". The new prompt was written after seeing those failures, so the 40 days are no longer unseen for it. The fair check is this one: 45 new notes, written and labelled by someone who knew nothing about the prompts.
+**The note reader was too careful, so we fixed it.** On the missed days it had read routines, such as "takes the 5 pm train home every day", as "do not ask" instead of "ask, but only before 4:30". The new prompt was written after seeing those failures, so the 40 days are no longer unseen for it. (These days have no emergency slots; that came later.) The fair check is this one: 45 new notes, written and labelled by someone who knew nothing about the prompts.
 
 | Note reader, 45 unseen notes | People to leave alone, kept | Routines, right hours | Ordinary notes, still askable |
 |---|---|---|---|
@@ -121,8 +121,8 @@ The third set was written for judges who will test in their own language, commit
 
 I messaged dental clinics in December 2026, and three dentists answered a short survey. Three answers are not statistics, but they changed the product:
 
-- **One keeps two fixed slots a day for patients with severe pain or swelling who call first.** Refill had no idea of such slots and went straight to moving people. It now uses them first.
-- **Two were given the same five patients and asked who may be moved. They agreed on one of the five.** Refill would ask a patient who works next door; one of the two would not. So there is no single right reading of a note, and the front desk can now correct the AI for each patient.
+- **One keeps two fixed slots a day for patients with severe pain or swelling who call.** Refill had no idea of such slots and went straight to moving people. It now uses them first.
+- **Two were given the same five patients and asked who may be moved. They agreed on one of the five.** Refill would ask a patient who works next door; one of the two would not. So there is no single right reading of a note, and the front desk can now correct the AI for each patient. When the notes leave no way at all, Refill no longer just gives up: it names the one person it would have to ask, shows the note, and lets the front desk decide.
 
 This also limits the numbers above: "should have been left alone" means by the labels of the test, not by every dentist.
 
@@ -177,7 +177,7 @@ Production: `DATABASE_URL` (Postgres 15+) and `GOOGLE_GENERATIVE_AI_API_KEY`. Th
 - The emergency slots are part of the demo clinic's data. There is no settings page for them yet.
 - There is no login, so the demo cannot prove that the person who approves is the dentist.
 - A yes is a yes because a model read it as one with at least 60% confidence; everything less goes to a person.
-- With two patients in pain, the first to write is served first.
+- With two patients in pain, the first to write is served first, and the screen shows only the newest one.
 - Names and front-desk notes are sent to the AI model. A real clinic needs patients' consent and a data agreement first.
 - It does not diagnose. It moves appointments.
 - A native speaker should check the Kannada and Hindi templates.

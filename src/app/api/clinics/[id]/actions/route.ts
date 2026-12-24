@@ -1,7 +1,7 @@
 import { after } from "next/server";
 import { db } from "@/lib/db";
 import { cancelAppointment, drain, markNoShow } from "@/lib/workflow";
-import { approveCase, declineCase, deskSays, startCase } from "@/lib/room";
+import { approveCase, askAnyway, declineCase, deskSays, startCase } from "@/lib/room";
 import { handle, uuid } from "../../../_util";
 
 export const dynamic = "force-dynamic";
@@ -19,6 +19,7 @@ export const POST = handle(async (req: Request, ctx: { params: Promise<{ id: str
   else if (b.type === "approve_case") out = await approveCase(d, id, uuid(b.caseId, "case")); // the dentist
   else if (b.type === "stop_case") out = await declineCase(d, id, uuid(b.caseId, "case"));
   else if (b.type === "desk_says") out = await deskSays(d, id, uuid(b.appointmentId, "appointment"), b.ask === true); // a person corrects what the AI read
+  else if (b.type === "ask_anyway") out = await askAnyway(d, id, uuid(b.caseId, "case"));
   else if (b.type === "make_room") {
     const [p] = await d.q("select 1 from patients where id = $1 and clinic_id = $2", [uuid(b.patientId, "patient"), id]);
     if (!p) throw new Error("patient not found");

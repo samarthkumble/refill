@@ -192,6 +192,7 @@ alter table cases add column if not exists consent text not null default 'none' 
 alter table cases add column if not exists consent_at timestamptz;
 alter table cases add column if not exists consent_start timestamptz;
 alter table cases add column if not exists consent_dentist uuid;
+alter table cases add column if not exists last_resort jsonb;                         -- no way left but asking someone the notes protect: a person decides [{id, name, note}]
 create index if not exists cases_clinic_idx on cases (clinic_id, status);
 create unique index if not exists cases_one_per_patient on cases (patient_id) where (status in ('planning', 'asking', 'approval'));
 

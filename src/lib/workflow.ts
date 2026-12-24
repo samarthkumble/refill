@@ -382,6 +382,8 @@ async function negotiate(db: Db, offerId: string, hhmm: string) {
       `select id from appointments where status = 'booked' and dentist_id = $1 and during && tstzrange($2::timestamptz, $3::timestamptz)`,
       [o.dentist_id, start.toISOString(), end.toISOString()]);
     if (busy.length) why.push("the dentist has another patient then");
+    const saved = await t.q<{ at: string; minutes: number }>("select at, minutes from emergency_slots where dentist_id = $1", [o.dentist_id]);
+    if (saved.some((x) => at(date, x.at, c.tz) < end && start < addMin(at(date, x.at, c.tz), x.minutes))) why.push("that time is kept for emergencies");
     const other = await t.q("select 1 from openings where dentist_id = $1 and id <> $2 and status = 'offering' and during && tstzrange($3::timestamptz, $4::timestamptz)",
       [o.dentist_id, o.id, start.toISOString(), end.toISOString()]);
     if (other.length) why.push("that time is being offered to someone else");
@@ -486,6 +488,7 @@ async function run(db: Db, job: Job) {
     case "next_wave": return nextWave(db, pl.openingId, pl.wave);
     case "close": return closeOpening(db, pl.openingId, pl.why ?? "timer");
     case "think": return think(db, pl.caseId);
+    case "wake": return void (await db.tx((t) => wakeCases(t, job.clinic_id!, pl.why, pl.caseId)));
     case "approval_timeout": return timeoutApproval(db, pl.caseId, Number(pl.version));
     case "consent_timeout": return timeoutConsent(db, pl.caseId, pl.start);
     case "ask_timeout": return timeoutAsk(db, pl.askId);
