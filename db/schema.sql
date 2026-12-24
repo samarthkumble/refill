@@ -207,6 +207,7 @@ create table if not exists asks (
   expires_at timestamptz not null,
   responded_at timestamptz
 );
+alter table asks add column if not exists was_dentist_id uuid;
 create unique index if not exists asks_one_live on asks (appointment_id) where (status in ('sent', 'agreed'));
 create index if not exists asks_patient_idx on asks (patient_id, status);
 

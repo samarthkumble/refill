@@ -1,85 +1,56 @@
+import HeroBook from "@/components/HeroBook";
 import StartDemo from "@/components/StartDemo";
 
-const Mark = () => (
-  <svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true">
-    <rect x="1" y="1" width="20" height="20" rx="5" fill="none" stroke="currentColor" strokeWidth="2" />
-    <rect x="5" y="9" width="12" height="7" rx="2" fill="#36c493" />
-    <path d="M5 6h12" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-  </svg>
-);
+const STEPS: [string, string, string][] = [
+  ["Read the front desk's notes", "AI", "A note it cannot read, or that tries to give it orders, protects that patient."],
+  ["Find every way to make room", "Code", "At most three people move, each with two hours' notice, inside clinic hours, with a dentist who does that treatment."],
+  ["Choose the kindest way and ask", "AI chooses", "Messages are fixed templates. It cannot send the patient away while a way exists, and never says what is wrong with them."],
+  ["Understand the answers", "AI", "Only a clear yes counts. “Only after 6” becomes a rule for the next plan. Silence is a no."],
+  ["Approve", "The dentist", "Nothing reaches this step until everyone has said yes, the patient in pain included."],
+  ["Move everybody", "Code", "One database transaction. If one time was taken meanwhile, nobody moves and it plans again."],
+];
 
 export default function Home() {
   return (
     <div className="lp">
-      <header className="lp-hero">
-        <div className="lp-in">
-          <div className="wordmark"><Mark />Refill</div>
-          <div className="lp-grid">
-            <div>
-              <h1>A patient cancels at 9&nbsp;pm. The chair is refilled before the clinic opens.</h1>
-              <p className="lp-lede">
-                Refill is a crew of agents for small dental clinics. A patient texts &ldquo;nale 5 ge baralla&rdquo;; Refill frees the slot, offers it on WhatsApp
-                to the waitlisted patients it fits best, and books the first one who says yes. The database makes a double booking impossible.
-              </p>
-              <div className="lp-cta"><StartDemo /><span>Your own fictional clinic. You play the patients. No sign-in.</span></div>
-            </div>
-            <figure className="demo-board" aria-label="Animation: a cancelled 5 pm cleaning is offered to two patients and refilled by Rahul">
-              <figcaption>Dr. Shetty, tomorrow</figcaption>
-              <div className="db-row"><time>16:00</time><div className="db-blk p-cleaning">Nisha Prabhu · Cleaning</div></div>
-              <div className="db-row db-live">
-                <time>17:00</time>
-                <div className="db-stack">
-                  <div className="db-blk p-cleaning s1">Priya Nayak · Cleaning</div>
-                  <div className="db-blk s2">Freed by Priya&rsquo;s message</div>
-                  <div className="db-blk s3">Offered to Rahul and Meena</div>
-                  <div className="db-blk s4">Rahul Verma · Cleaning <b>Refilled</b></div>
-                </div>
-              </div>
-              <div className="db-row"><time>18:00</time><div className="db-blk p-extraction">Ganesh Acharya · Extraction</div></div>
-              <div className="db-msg m1">Priya: nale 5 ge baralla, sorry</div>
-              <div className="db-msg m2 out">Rahul: haan, done</div>
-            </figure>
-          </div>
+      <header className="lp-in hero">
+        <div>
+          <div className="wordmark">Refill</div>
+          <h1><span>Tomorrow is full.</span> <span>Arjun can still be seen.</span></h1>
+          <p className="lede">An agent that finds room for someone in pain at a small dental clinic, by asking the right people. Nobody is moved without a yes.</p>
+          <div className="cta"><StartDemo label="Play the clinic" /><span>You answer as the patients. No sign-in.</span></div>
         </div>
+        <HeroBook />
       </header>
 
-      <section className="lp-results">
-        <div className="lp-in">
-          <h2>Measured, not claimed</h2>
-          <dl>
-            <div><dt>Right action on 59 held-out WhatsApp messages in English, Kannada, Hindi and mixes. Keyword rules: 71%.</dt><dd>100%</dd></div>
-            <div><dt>Bookings when 200 patients say yes to the same slot at once, on real Postgres.</dt><dd>1</dd></div>
-            <div><dt>Median time to refill a freed slot in a simulated month. A receptionist phoning the waitlist: 3.9 hours.</dt><dd>22 min</dd></div>
-            <div><dt>Spanish, French and German messages handled right, with replies in the patient&rsquo;s language.</dt><dd>30/30</dd></div>
+      <main className="lp-in">
+        <section className="sec">
+          <h2>Nothing moves until everyone has said yes</h2>
+          <p>Six steps. The AI reads and chooses. Code searches, checks every rule and makes the change. A person decides.</p>
+          <table className="steps-t">
+            <thead><tr><th>Step</th><th>Who does it</th><th>What holds it back</th></tr></thead>
+            <tbody>{STEPS.map(([a, b, c]) => <tr key={a}><td>{a}</td><td>{b}</td><td>{c}</td></tr>)}</tbody>
+          </table>
+        </section>
+
+        <section className="sec">
+          <h2>Tested where it can go wrong</h2>
+          <dl className="proof">
+            <div><dt>1 of 50</dt><dd>Fifty approvals pressed at the same moment on real Postgres: one moved everybody, forty-nine did nothing.</dd></div>
+            <div><dt>0 of 20</dt><dd>Half-finished moves, when a walk-in grabbed one of the promised times at the same instant, twenty times.</dd></div>
+            <div><dt>2,000</dt><dd>Random clinic days where every plan the search made was accepted by a second checker written separately.</dd></div>
           </dl>
-          <p className="lp-src">Every number is reproducible from the repository (<code>npm test</code>, <code>npm run eval:triage</code>, <code>eval:sim</code>, <code>eval:load</code>).</p>
-        </div>
-      </section>
+          <p>Every test runs from the repository with <code>npm test</code>. The clinic, the people and WhatsApp are simulated; no real clinic has used this yet.</p>
+        </section>
 
-      <section className="lp-in lp-sec">
-        <h2>Why slots stay empty</h2>
-        <div className="lp-facts">
-          <p><b>38.6% of booked patients</b> missed their appointment in a study of 2,294 children at an Indian dental department (Tandon et al., <a href="https://doaj.org/article/9361cb4c63ba4fbe8fe6c4073cc24e50">JCDR 2016</a>). Cancellations come on top.</p>
-          <p><b>One receptionist</b> usually answers the phone, runs the desk and keeps the waitlist, so a slot freed at night or in a busy hour is rarely re-offered in time.</p>
-          <p><b>Patients reply on WhatsApp</b>Often in a mix of languages. Business-initiated messages there must be pre-approved templates (<a href="https://developers.facebook.com/documentation/business-messaging/whatsapp/templates/template-categorization">Meta</a>), so Refill writes every message from fixed templates.</p>
-        </div>
-      </section>
+        <section className="sec">
+          <h2>And when someone cancels at 9 pm</h2>
+          <p>The same agent offers the freed time to the waitlist, in the patient&rsquo;s own words: English, Kannada, Hindi and mixes of them. The first yes gets it, and the database refuses a second booking. On 59 messages kept aside for testing it did the right thing every time; keyword rules managed 71%.</p>
+          <div className="cta" style={{ marginTop: 26 }}><StartDemo label="Play the clinic" /></div>
+        </section>
+      </main>
 
-      <section className="lp-in lp-sec">
-        <h2>What happens after a cancellation</h2>
-        <ol className="lp-flow">
-          <li className="a-triage"><b>Triage reads the message</b><span>In English, Kannada, Hindi, mixes of them, Spanish, French or German, with what is pending for that patient. Unsure messages go to the front desk.</span></li>
-          <li className="a-matcher"><b>The matcher ranks the waitlist</b><span>In code: treatment length, dentist, hours each patient can come, travel time, urgency and past no-shows, with a reason for every score.</span></li>
-          <li className="a-outreach"><b>Outreach offers the slot in waves</b><span>Offers stay open while the patient can still reach the clinic. &ldquo;Can I come at 5:15?&rdquo; is checked against the real chair.</span></li>
-          <li className="a-supervisor"><b>The first yes wins</b><span>Under a row lock, backed by Postgres exclusion constraints. Everyone else is told it&rsquo;s taken, and the winner&rsquo;s old booking is refilled in turn.</span></li>
-        </ol>
-        <p className="lp-src">The model only reads. Times, slot choices and every message a patient receives come from code.</p>
-        <div className="lp-cta lp-cta2"><StartDemo label="Try it on your own clinic" /></div>
-      </section>
-
-      <footer className="lp-in lp-foot">
-        Built for the Zyrelyx Global AI Hackathon 2026. The demo clinic, patients and numbers are fictional. <a href="https://github.com/samarthkumble/refill">Source on GitHub</a>.
-      </footer>
+      <footer className="lp-in foot">Built for the Zyrelyx Global AI Hackathon 2026. <a href="https://github.com/samarthkumble/refill">Source code on GitHub</a>.</footer>
     </div>
   );
 }

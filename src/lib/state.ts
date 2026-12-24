@@ -4,9 +4,9 @@ import { addMin, at, local } from "./time";
 import { getClinic } from "./workflow";
 
 /** Row shapes as the console receives them (timestamps arrive as ISO strings). */
-type Appt = { id: string; dentistId: string; patient: string; patientId: string; proc: string; code: string; start: string; end: string; status: string; source: string; note: string; moved: boolean };
-type CaseRow = { id: string; patient: string; patientId: string; proc: string; minutes: number; status: string; words: string; rounds: number; createdAt: string; closedAt: string | null; latest: string; by: string | null; start: string | null; end: string | null; dentistId: string | null; dentist: string | null };
-type AskRow = { id: string; caseId: string; appointmentId: string; patient: string; patientId: string; proc: string; status: string; was: string; start: string; dentist: string; note: string; sentAt: string; expiresAt: string };
+type Appt = { id: string; dentistId: string; patient: string; patientId: string; proc: string; code: string; start: string; end: string; status: string; source: string; note: string; moved: boolean; urgent: boolean; leave: string | null; noteRead: boolean };
+type CaseRow = { id: string; patient: string; patientId: string; proc: string; minutes: number; status: string; words: string; rounds: number; createdAt: string; closedAt: string | null; latest: string; by: string | null; start: string | null; end: string | null; dentistId: string | null; dentist: string | null; consent: string; consentAt: string | null };
+type AskRow = { id: string; caseId: string; appointmentId: string; patient: string; patientId: string; proc: string; status: string; was: string; wasDentistId: string; wasEnd: string; start: string; end: string; dentistId: string; dentist: string; note: string; sentAt: string; expiresAt: string };
 type OpeningRow = { id: string; dentistId: string; dentist: string; start: string; end: string; reason: string; status: string; wave: number; nextWaveAt: string | null; value: number; createdAt: string; closedAt: string | null; filledBy: string | null };
 type OfferRow = { id: string; openingId: string; patient: string; patientId: string; status: string; wave: number; rank: number; score: number; reasons: string[]; start: string; expiresAt: string; sentAt: string; respondedAt: string | null };
 type TraceRow = { id: number; actor: string; kind: string; summary: string; data: unknown; ms: number | null; at: string; openingId: string | null };
@@ -21,7 +21,8 @@ export async function clinicState(db: Db, clinicId: string) {
   const [dentists, appointments, openings, offers, waitlist, phones, msgs, trace, stats, cases, asks] = await Promise.all([
     db.q<{ id: string; name: string }>("select id, name from dentists where clinic_id = $1 order by name desc", [clinicId]),
     db.q<Appt>(`select a.id, a.dentist_id as "dentistId", p.name as patient, p.id as "patientId", pr.name as proc, pr.code,
-                 lower(a.during) as start, upper(a.during) as "end", a.status, a.source, a.note, a.moved_at is not null as moved
+                 lower(a.during) as start, upper(a.during) as "end", a.status, a.source, a.note, a.moved_at is not null as moved, a.urgent,
+                 case when (a.note_read->>'leave')::boolean then a.note_read->>'because' end as leave, a.note_read is not null as "noteRead"
           from appointments a join patients p on p.id = a.patient_id join procedures pr on pr.code = a.procedure_code
           where a.clinic_id = $1 and a.during && tstzrange($2::timestamptz, $3::timestamptz) order by lower(a.during)`,
       [clinicId, dayStart.toISOString(), dayEnd.toISOString()]),
@@ -56,12 +57,13 @@ export async function clinicState(db: Db, clinicId: string) {
          (select count(*)::int from jobs where clinic_id = $1 and status in ('queued', 'running')) as queued,
          (select count(*)::int from jobs where clinic_id = $1 and status = 'failed') as failed,
          (select count(*)::int from trace where clinic_id = $1 and kind = 'job_retry') as retries`, [clinicId]),
-    db.q<CaseRow>(`select s.id, p.name as patient, p.id as "patientId", pr.name as proc, pr.minutes, s.status, s.words, s.rounds, s.created_at as "createdAt", s.closed_at as "closedAt", s.latest,
+    db.q<CaseRow>(`select s.id, p.name as patient, p.id as "patientId", pr.name as proc, pr.minutes, s.status, s.words, s.rounds, s.created_at as "createdAt", s.closed_at as "closedAt", s.latest, s.consent, s.consent_at as "consentAt",
                  s.plan->>'by' as by, s.plan->'urgent'->>'start' as start, s.plan->'urgent'->>'end' as "end", s.plan->'urgent'->>'dentistId' as "dentistId", d.name as dentist
           from cases s join patients p on p.id = s.patient_id join procedures pr on pr.code = s.procedure_code left join dentists d on d.id::text = s.plan->'urgent'->>'dentistId'
           where s.clinic_id = $1 order by s.created_at desc limit 10`, [clinicId]),
     db.q<AskRow>(`select k.id, k.case_id as "caseId", k.appointment_id as "appointmentId", p.name as patient, p.id as "patientId", pr.name as proc, k.status,
-                 lower(k.was) as was, lower(k.during) as start, d.name as dentist, a.note, k.sent_at as "sentAt", k.expires_at as "expiresAt"
+                 lower(k.was) as was, upper(k.was) as "wasEnd", lower(k.during) as start, upper(k.during) as "end", k.dentist_id as "dentistId", d.name as dentist,
+                 k.was_dentist_id as "wasDentistId", a.note, k.sent_at as "sentAt", k.expires_at as "expiresAt"
           from asks k join cases s on s.id = k.case_id join patients p on p.id = k.patient_id join appointments a on a.id = k.appointment_id
           join procedures pr on pr.code = a.procedure_code join dentists d on d.id = k.dentist_id
           where s.clinic_id = $1 order by k.sent_at, k.id`, [clinicId]),

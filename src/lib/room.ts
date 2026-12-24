@@ -279,15 +279,15 @@ async function applyPlan(db: Db, s: Case, c: Clinic, p: Patient, plan: Plan, fac
     const names: string[] = [];
     for (const m of plan.moves) {
       if (keep.has(moveKey(m))) continue;
-      const [b] = await t.q<{ patient_id: string; code: string; start: Date; end: Date }>(
-        `select patient_id, procedure_code as code, lower(during) as start, upper(during) as "end" from appointments where id = $1 and status = 'booked'`, [m.bookingId]);
+      const [b] = await t.q<{ patient_id: string; dentist_id: string; code: string; start: Date; end: Date }>(
+        `select patient_id, dentist_id, procedure_code as code, lower(during) as start, upper(during) as "end" from appointments where id = $1 and status = 'booked'`, [m.bookingId]);
       if (!b) throw new Error("booking not found while asking"); // retried by the queue with fresh facts
       const q = await getPatient(t, b.patient_id), pr = await proc(t, b.code), o = when(c, b.start, q.lang);
       const exp = addMin(new Date(), ANSWER_MIN);
       const [k] = await t.q<{ id: string }>(
-        `insert into asks (case_id, appointment_id, patient_id, dentist_id, was, during, expires_at)
-         values ($1, $2, $3, $4, tstzrange($5::timestamptz, $6::timestamptz, '[)'), tstzrange($7::timestamptz, $8::timestamptz, '[)'), $9) returning id`,
-        [s.id, m.bookingId, q.id, m.dentistId, b.start.toISOString(), b.end.toISOString(), m.start.toISOString(), m.end.toISOString(), exp.toISOString()]);
+        `insert into asks (case_id, appointment_id, patient_id, dentist_id, was, during, expires_at, was_dentist_id)
+         values ($1, $2, $3, $4, tstzrange($5::timestamptz, $6::timestamptz, '[)'), tstzrange($7::timestamptz, $8::timestamptz, '[)'), $9, $10) returning id`,
+        [s.id, m.bookingId, q.id, m.dentistId, b.start.toISOString(), b.end.toISOString(), m.start.toISOString(), m.end.toISOString(), exp.toISOString(), b.dentist_id]);
       await send(t, c, q, "move_ask", { proc: pr.name, dentist: await dentistName(t, m.dentistId), ...when(c, m.start, q.lang), oldDay: o.day, oldTime: o.time });
       await enqueue(t, { clinicId: c.id, kind: "ask_timeout", payload: { askId: k.id }, runAt: exp, dedupeKey: `ask:${k.id}` });
       if (c.demo) await t.q("update patients set playable = true where id = $1", [q.id]); // the visitor plays whoever is asked
