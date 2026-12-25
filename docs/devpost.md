@@ -53,7 +53,7 @@ Nobody was moved without a yes in any of these versions. On 45 new notes, writte
 | Plain AI agent | 5 | **6** |
 | **Refill** | **13** | **0** |
 
-On one day the agent reported "Ashwin is booked". It had never booked him. On another it moved a patient 15 minutes earlier without asking her, although her note says she is between two rounds of chemotherapy. It is one run with one small model and untuned instructions, and a larger one may do better. That is why in Refill the AI only reads, and code and people decide.
+On one day the agent reported "Ashwin is booked". It had never booked him. On another it moved a patient 15 minutes earlier without asking her, although her note says she is between two rounds of chemotherapy. It is one run with one small model and untuned instructions, and a larger one may do better. Refill's note reader had been fixed after a first run on these days; before that, Refill found 12. That is why in Refill the AI only reads, and code and people decide.
 
 When 50 approvals of the same plan arrive at the same moment, one moves everybody and 49 do nothing. When 200 people say yes to one cancelled slot, one is booked.
 
@@ -69,7 +69,7 @@ I messaged dental clinics, and three dentists answered a short survey.
 
 **AI made one step worse, so I took it out.** In an earlier version the AI also chose between the plans. It sounded clever. It got 26 patients a slot, and a simple cost rule got 27. It missed the pass mark I had written down before the test, so it is gone.
 
-**My first design forgot the patient.** It asked everybody except Arjun, because I assumed any time would suit someone in pain. A reviewer booked him for a time he had never seen. Now he is asked first, and one missing yes, his included, stops everything.
+**My first design forgot the patient.** It asked everybody except Arjun, because I assumed any time would suit someone in pain. A reviewer booked him for a time he had never seen. Now he is asked too, and one missing yes, his included, stops everything.
 
 **The note reader was too careful.** It read "takes the 5 pm train home every day" as "never ask" instead of "ask, but only before 4:30".
 

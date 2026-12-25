@@ -140,7 +140,7 @@ This also limits the numbers above: "should have been left alone" means by the l
 
 ### The mistake that changed the design
 
-The first version asked everybody except the patient in pain: it assumed any time would suit someone who hurts. A separate reviewer booked Arjun for a time he had never seen. He is now asked first, and one missing yes, his included, stops everything. The same review found that "I can't breathe" inside a reply about scheduling was read as a scheduling answer; code now looks for danger words before anything else.
+The first version asked everybody except the patient in pain: it assumed any time would suit someone who hurts. A separate reviewer booked Arjun for a time he had never seen. He is now asked too, and one missing yes, his included, stops everything. The same review found that "I can't breathe" inside a reply about scheduling was read as a scheduling answer; code now looks for danger words before anything else.
 
 ## It also fills cancelled slots
 
