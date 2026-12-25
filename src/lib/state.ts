@@ -73,12 +73,18 @@ export async function clinicState(db: Db, clinicId: string) {
           where s.clinic_id = $1 order by k.sent_at, k.id`, [clinicId]),
     db.q<{ dentistId: string; at: string; minutes: number }>('select dentist_id as "dentistId", at, minutes from emergency_slots where clinic_id = $1 order by at', [clinicId]),
   ]);
+  // Danger signs nobody has called about yet, one per patient: each stays on the screen until the front desk says it has called.
+  const alarms = await db.q<{ id: number; patient: string; sign: string }>(
+    `select * from (select distinct on (t.data->>'patientId') t.id::int as id, t.data->>'patient' as patient, t.data->>'sign' as sign from trace t
+      where t.clinic_id = $1 and t.kind = 'emergency' and t.data ? 'patientId'
+        and not exists (select 1 from trace c where c.clinic_id = t.clinic_id and c.kind = 'called' and c.data->>'patientId' = t.data->>'patientId' and (c.data->>'upTo')::int >= t.id)
+      order by t.data->>'patientId', t.id desc) x order by id`, [clinicId]);
   const kept = slots.map((x) => { const start = at(day, x.at, c.tz); return { dentistId: x.dentistId, start: start.toISOString(), end: addMin(start, x.minutes).toISOString() }; })
     .filter((x) => !appointments.some((a) => a.status === "booked" && a.dentistId === x.dentistId && new Date(a.start) < new Date(x.end) && new Date(x.start) < new Date(a.end)));
 
   return {
     clinic: { id: c.id, name: c.name, city: c.city, tz: c.tz, ttlSec: c.offer_ttl_sec, waveSize: c.wave_size, maxWaves: c.max_waves, chaos: c.chaos_llm_fail_rate },
-    now, day, dentists, appointments, trace, kept,
+    now, day, dentists, appointments, trace, kept, alarms,
     openings: openings.map((o) => ({ ...o, offers: offers.filter((f) => f.openingId === o.id) })),
     cases: cases.map((x) => ({ ...x, lastResort: x.visitAt ? null : x.lastResort, asks: asks.filter((k) => k.caseId === x.id) })),
     waitlist: waitlist.map((w) => ({

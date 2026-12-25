@@ -91,9 +91,9 @@ We tried it. On days 1 to 20 the same AI model got the whole day, every note, th
 | Plain AI agent with calendar tools | 5 of 13 | **6** | **10** | 354 |
 | **Refill today** | **13 of 13** | **0** | **0** | 114 |
 
-On day 11 the agent reported "Ashwin is booked at his agreed time". It had never booked him. On day 15 it moved a patient without asking her; her note says she is between two rounds of chemotherapy.
+On day 11 the agent reported "Ashwin is booked at his agreed time". It had never booked him. On day 15 it moved a patient 15 minutes earlier without asking her; her note says she is between two rounds of chemotherapy. To its credit, it asked nobody who should have been left alone.
 
-What this does not show: it is one run with one small model (Gemini 3.5 Flash-Lite), and a larger one may do better. The agent could ask only tomorrow's patients; Refill may also ask people booked on later days, which it needed on one of the 13 days. Refill's note reader had been fixed after a first run on these days; before the fix it found 12.
+What this does not show: it is one run with one small model (Gemini 3.5 Flash-Lite), and a larger one may do better. The agent's instructions were written once and never tuned, and its list of free times was not refreshed after its own moves. It could ask only tomorrow's patients; Refill may also ask people booked on later days, which it needed on one of the 13 days. Refill's note reader had been fixed after a first run on these days; before the fix it found 12.
 
 ### When many things happen at once (real Postgres 16, `test/race.test.ts`, `test/room.test.ts`)
 

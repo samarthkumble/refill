@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { randomUUID } from "node:crypto";
 import { applySchema, pgliteDb, postgresDb, type Db } from "../src/lib/db";
 import { createFullClinic } from "../src/lib/demo";
-import { cancelAppointment, drain, receive } from "../src/lib/workflow";
+import { cancelAppointment, drain, receive, trace } from "../src/lib/workflow";
 import { approveCase, askAnyway, declineCase, deskSays } from "../src/lib/room";
 import { dangerIn, needRules, readReplyRules } from "../src/lib/reader";
 import { clinicState } from "../src/lib/state";
@@ -384,18 +384,18 @@ describe.each(backends)("making room on %s", (_n, open) => {
 
     it("a second patient in pain is not offered the slot that is already on offer", async () => {
       await say("Arjun Kamath", PAIN);
-      await say("Farhan Sheikh", PAIN);
+      await say("Lucía García", PAIN);
       const r = await db.q<{ d: string; t: Date }>("select consent_dentist as d, consent_start as t from cases where clinic_id = $1 and consent <> 'none'", [clinicId]);
       expect(new Set(r.map((x) => `${x.d} ${+x.t}`)).size).toBe(r.length);
       expect((await db.q("select 1 from cases where clinic_id = $1 and procedure_code = 'emergency'", [clinicId])).length).toBe(1);
     });
 
     it("when the first patient turns the slot down, the second one in pain gets it instead of moving people", async () => {
-      await say("Arjun Kamath", PAIN); await say("Farhan Sheikh", PAIN);
+      await say("Arjun Kamath", PAIN); await say("Lucía García", PAIN);
       await say("Arjun Kamath", "no");
       const r = await db.q<{ name: string; code: string }>("select p.name, s.procedure_code as code from cases s join patients p on p.id = s.patient_id where s.clinic_id = $1 order by p.name", [clinicId]);
-      expect(r.map((x) => `${x.name.split(" ")[0]} ${x.code === "emergency"}`)).toEqual(["Arjun false", "Farhan true"]);
-      expect(await last("Farhan Sheikh")).toBe("urgent_slot");
+      expect(r.map((x) => `${x.name.split(" ")[0]} ${x.code === "emergency"}`)).toEqual(["Arjun false", "Lucía true"]);
+      expect(await last("Lucía García")).toBe("urgent_slot");
     });
 
     it("a waitlist patient cannot haggle an ordinary visit into the kept slot", async () => {
@@ -419,6 +419,17 @@ describe.each(backends)("making room on %s", (_n, open) => {
       expect(st.kept).toHaveLength(1);
       expect(st.cases[0].gone).toBe(true); // the screen must not go on saying "will be seen"
     });
+  });
+
+  it("every danger sign stays on the screen until someone has called that patient", async () => {
+    await say("Kavya Hegde", "I cannot breathe"); await say("Arjun Kamath", "I cannot swallow");
+    const names = async () => (await clinicState(db, clinicId))!.alarms.map((a) => `${a.patient} ${a.sign}`);
+    expect(await names()).toEqual(["Kavya breathing", "Arjun swallowing"]);
+    const [a] = (await clinicState(db, clinicId))!.alarms;
+    await trace(db, { clinicId, actor: "receptionist", kind: "called", summary: "called", data: { patientId: ids["Kavya Hegde"], upTo: a.id } });
+    expect(await names()).toEqual(["Arjun swallowing"]);
+    await say("Kavya Hegde", "I cannot breathe"); // it happens again
+    expect(await names()).toEqual(["Arjun swallowing", "Kavya breathing"]);
   });
 
   describe("the front desk corrects the AI", () => {

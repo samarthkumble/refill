@@ -56,7 +56,6 @@ export default function Console({ id }: { id: string }) {
 
   const now = useCallback(() => Date.now() + skew.current, []);
   const k = s?.cases[0];
-  const [called, setCalled] = useState<number | null>(null);
   const asked = useMemo(() => (s?.phones ?? []).filter((p) => p.ask?.status === "sent" || urgentAsked(k, p)), [s, k]);
   // the phone moves on by itself to the next person who still has to answer, a moment after the last reply
   const nextUp = asked.length && !asked.some((p) => p.id === sel) ? asked[0].id : null;
@@ -78,7 +77,6 @@ export default function Console({ id }: { id: string }) {
   const turn = k?.status === "approval" ? "clinic" : k?.status === "asking" && asked.length ? "phone" : null;
   const up = asked.find((p) => p.id === sel) ?? asked[0];
 
-  const alarm = alarmIn(s);
   return (
     <div className={`console ${sheet ? "sheet-open" : ""}`}>
       <header className="top">
@@ -91,7 +89,7 @@ export default function Console({ id }: { id: string }) {
       <main className="stage">
         <section className={`zone clinic ${turn === "clinic" ? "turn" : ""}`} aria-label="The clinic's screen">
           <h2 className="zone-h">The clinic&apos;s screen <span>what the front desk and the dentist see</span></h2>
-          {alarm && alarm.id !== called && <p className="alarm" role="alert"><b>Call {alarm.patient} now.</b> {ALARM[alarm.sign] ?? "A danger sign"} in a message to the clinic. Refill told {alarm.patient} to go to a hospital and booked nothing. <button onClick={() => setCalled(alarm.id)}>Called</button></p>}
+          {s.alarms.map((a) => <p key={a.id} className="alarm" role="alert"><b>Call {a.patient} now.</b> {ALARM[a.sign] ?? "A danger sign"} in a message to the clinic. Refill told {a.patient} to go to a hospital and booked nothing. <button onClick={() => act({ type: "called", alarmId: a.id })}>Called</button></p>)}
           <div className="clinic-in">
             <Decision s={s} k={k} onOpen={openPhone} onApprove={() => act({ type: "approve_case", caseId: k!.id })} onStop={() => act({ type: "stop_case", caseId: k!.id })} onDesk={(appointmentId, ask) => act({ type: "desk_says", appointmentId, ask })} onAnyway={() => act({ type: "ask_anyway", caseId: k!.id })} />
             <section className="day" aria-label="Tomorrow's appointments">
@@ -133,13 +131,7 @@ export default function Console({ id }: { id: string }) {
   );
 }
 
-/** The newest danger sign: it stays until a person says they have called. */
 const ALARM: Record<string, string> = { breathing: "Trouble breathing", swallowing: "Trouble swallowing", spreading_swelling: "Spreading swelling", bleeding: "Bleeding that does not stop", injury: "An injury" };
-const alarmIn = (s: S) => {
-  const t = s.trace.find((x) => x.kind === "emergency"), d = t?.data as { patient?: string; sign?: string } | undefined;
-  return t && d?.patient ? { id: t.id, patient: d.patient, sign: d.sign ?? "" } : null;
-};
-
 const urgentAsked = (k: Case | undefined, p: Phone) => !!k && k.patientId === p.id && k.consent === "asked" && ["planning", "asking"].includes(k.status);
 
 // ---------------------------------------------------------------- where we are, in four steps
@@ -271,7 +263,7 @@ function Decision({ s, k, onOpen, onApprove, onStop, onDesk, onAnyway }: { s: S;
 // ---------------------------------------------------------------- what the agent did, and who did it
 
 const VERB: Record<string, string> = { case: "Start", notes: "Read", search: "Search", tool: "Choose", asked: "Ask", reply: "Hear", pain: "Hear", intent: "Hear", approval: "Ready", done: "Move", refused: "Refuse", rolled_back: "Undo",
-  desk: "Correct", no_reply: "Wait", quiet_hours: "Wait", wake: "Notice", failed: "Hand over", handoff: "Hand over", declined: "Stop", emergency: "Alert", opening: "Free", ranked: "Rank", wave: "Offer", next_wave: "Offer", filled: "Book", unfilled: "Close" };
+  desk: "Correct", called: "Called", no_reply: "Wait", quiet_hours: "Wait", wake: "Notice", failed: "Hand over", handoff: "Hand over", declined: "Stop", emergency: "Alert", opening: "Free", ranked: "Rank", wave: "Offer", next_wave: "Offer", filled: "Book", unfilled: "Close" };
 
 function Log({ s }: { s: S }) {
   const tz = s.clinic.tz;
@@ -285,7 +277,7 @@ function Log({ s }: { s: S }) {
           return (
             <li key={t.id} className={["refused", "rolled_back", "emergency", "failed"].includes(t.kind) ? "hard" : ""}>
               <time>{new Intl.DateTimeFormat("en-GB", { timeZone: tz, hour: "2-digit", minute: "2-digit", second: "2-digit" }).format(new Date(t.at))}</time>
-              <div><b>{VERB[t.kind] ?? t.actor}</b> <span className="by">{src === "model" ? "AI" : t.kind === "desk" ? "Front desk" : "Code"}{t.ms != null && t.ms > 0 ? `, ${t.ms < 950 ? `${t.ms} ms` : `${(t.ms / 1000).toFixed(1)} s`}` : ""}</span><p>{t.summary}</p></div>
+              <div><b>{VERB[t.kind] ?? t.actor}</b> <span className="by">{src === "model" ? "AI" : t.kind === "desk" || t.kind === "called" ? "Front desk" : "Code"}{t.ms != null && t.ms > 0 ? `, ${t.ms < 950 ? `${t.ms} ms` : `${(t.ms / 1000).toFixed(1)} s`}` : ""}</span><p>{t.summary}</p></div>
             </li>
           );
         })}
