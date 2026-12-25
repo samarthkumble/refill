@@ -61,6 +61,7 @@ export default function Home() {
           <dl className="proof">
             <div><dt>28 of 30</dt><dd>On 40 made-up full days a fair way to make room existed 30 times. After one round of fixes, Refill found 28 of them.</dd></div>
             <div><dt>0, not 14</dt><dd>People asked who should have been left alone. The same search without reading the notes also seated 28, but bothered 14 of them.</dd></div>
+            <div><dt>13, not 5</dt><dd>Patients seen on 20 of those days, where 13 could be. A plain AI agent with the same model and the calendar in its hands managed 5, and moved or booked people without a yes six times. Refill: never.</dd></div>
             <div><dt>1 of 50</dt><dd>Fifty approvals pressed at the same moment on real Postgres: one moved everybody, forty-nine did nothing.</dd></div>
             <div><dt>0 of 20</dt><dd>Half-finished moves, when a walk-in grabbed one of the promised times at the same instant, twenty times.</dd></div>
           </dl>

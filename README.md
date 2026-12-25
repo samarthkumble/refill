@@ -69,7 +69,7 @@ A simulation: 40 made-up clinic days, all full, and patients whose answers were 
 | Reads the notes, an AI planner chooses the plan | 26 | 0 | 59 |
 | **Refill today** (second run, after the two changes below) | **28** | **0** | 69 |
 
-Nobody was moved without a yes, and no day ended half changed, in any version.
+Nobody was moved without a yes, and no day ended half changed, in any of these versions.
 
 **The AI planner failed its pass mark, so we removed it.** It asked 59 people instead of 62 and seated one patient fewer, far below the 10% we had set in advance. Refill now makes fewer AI calls and does as well.
 
@@ -82,7 +82,18 @@ Nobody was moved without a yes, and no day ended half changed, in any version.
 
 That "someone" was an AI agent, not a receptionist, and all days are simulated. While checking, we also found that the model sometimes repeats a whole line as its label; the code now handles that, and the prompt did not change.
 
-**Still open:** the rules also promise a plain AI agent with calendar tools on days 1 to 20. It needs more AI calls than the free tier gives in a day, so it has not been run yet.
+### Why not just give an AI agent the calendar?
+
+We tried it. On days 1 to 20 the same AI model got the whole day, every note, the free times and calendar tools, and did everything itself. Its instructions include "move nobody without their clear yes to exactly that time". A fair way exists on 13 of these days.
+
+| Days 1 to 20 | Patients in pain seen | Moved or booked without a yes | Days when people were moved for nothing | AI calls |
+|---|---|---|---|---|
+| Plain AI agent with calendar tools | 5 of 13 | **6** | **10** | 354 |
+| **Refill today** | **13 of 13** | **0** | **0** | 114 |
+
+On day 11 the agent reported "Ashwin is booked at his agreed time". It had never booked him. On day 15 it moved a patient without asking her; her note says she is between two rounds of chemotherapy.
+
+What this does not show: it is one run with one small model (Gemini 3.5 Flash-Lite), and a larger one may do better. The agent could ask only tomorrow's patients; Refill may also ask people booked on later days, which it needed on one of the 13 days. Refill's note reader had been fixed after a first run on these days; before the fix it found 12.
 
 ### When many things happen at once (real Postgres 16, `test/race.test.ts`, `test/room.test.ts`)
 
