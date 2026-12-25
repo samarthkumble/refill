@@ -5,7 +5,7 @@
 Refill is an AI assistant for the front desk of a small dental clinic. When someone in pain writes and every slot tomorrow is taken, it works out who could move, asks them on WhatsApp, and changes nothing until everyone has said yes and the dentist approves.
 
 - **Live demo:** https://refill-zyrelyx.vercel.app (no sign-in; every visitor gets a private, made-up clinic)
-- **Demo video:** being recorded again for this version
+- **Demo video** (2 min 37 s): https://youtu.be/A9238klgc7k
 - Built for the [Zyrelyx Global AI Hackathon 2026](https://zyrelyx-global-ai-hackathon.devpost.com/), December 2026
 
 ![The clinic's screen while Refill waits for answers](docs/console.png)
